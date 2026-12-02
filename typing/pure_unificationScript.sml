@@ -81,7 +81,7 @@ Theorem decode_encode:
   (∀it. decode_utype (encode_itype it) = SOME it) ∧
   (∀its. decode_utypes (encode_itypes its) = SOME its)
 Proof
-  Induct >> rw[encode_itype_def, decode_utype_def]
+  ho_match_mp_tac encode_itype_ind >> rw[encode_itype_def, decode_utype_def]
 QED
 
 Definition pure_wfs_def[nocompute]:

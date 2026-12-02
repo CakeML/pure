@@ -46,7 +46,7 @@ Proof
   qmatch_abbrev_tac ‘P’ >>
   ‘P ∧ (∀d : expdecAST. T) ∧ (∀ds : expdostmtAST. T)’ suffices_by simp[] >>
   qunabbrev_tac ‘P’ >>
-  Induct >> simp[strip_comb_def] >>
+  ho_match_mp_tac expAST_induction >> simp[strip_comb_def] >>
   simp[expAST_size_def] >> rpt strip_tac >>
   rename [‘strip_comb f = (f0, es)’] >>
   Cases_on ‘strip_comb f’ >> gvs[] >>
@@ -579,7 +579,8 @@ Theorem cepat_vars_impl:
     map_ok m ∧ cmp_of m = var_cmp ∧
     FDOM (to_fmap m) = BIGUNION (set (MAP cepat_vars ps)))
 Proof
-  Induct >> rw[] >> gvs[cepat_vars_impl_def, SF ETA_ss] >>
+  ho_match_mp_tac cepat_vars_impl_ind >> rw[] >>
+  gvs[cepat_vars_impl_def, SF ETA_ss] >>
   gvs[insert_thm, union_thm]
 QED
 
@@ -669,7 +670,7 @@ Theorem cexp_wf_alt_def[compute]:
    cexp_wf g ∧ cexp_wf e ∧ EVERY (λa. cexp_wf a) (MAP SND pes) ∧
    ¬MEM gv (FLAT (MAP (cepat_vars_l ∘ FST) ((p,e)::pes))))
 Proof
-  rw[] >> simp[cexp_wf_def] >> gvs[NULL_EQ]
+  rw[] >> simp[cexp_wf_def, SF ETA_ss] >> gvs[NULL_EQ]
   >- (
     eq_tac >> rw[] >> gvs[] >>
     rpt (FULL_CASE_TAC >> gvs[])

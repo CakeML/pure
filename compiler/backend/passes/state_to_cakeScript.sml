@@ -26,14 +26,14 @@ Overload ff = ``Con (SOME $ Short $ «False») []``;
 *)
 Overload div =
   ``ifeq (var «v2», int 0) (int 0)
-         (App (Arith Div IntT) [var «v1»; var «v2»])``;
+         (App (Arith (Div RoundDown) IntT) [var «v1»; var «v2»])``;
 
 (*
   if v2 = 0 then 0 else Mod v1 v2
 *)
 Overload mod =
   ``ifeq (var «v2», int 0) (int 0)
-         (App (Arith Mod IntT) [var «v1»; var «v2»])``;
+         (App (Arith (Mod RoundDown) IntT) [var «v1»; var «v2»])``;
 
 (*
   if v2 < 0 then -1 else
@@ -60,7 +60,7 @@ Definition char_list_exp_def:
         (Pcon (SOME (Short «[]»)) [], Con (SOME (Short «[]»)) []);
         (Pcon (SOME (Short «::»)) [Pvar «h»; Pvar «t»],
           Con (SOME (Short «::»)) [
-            App (FromTo IntT CharT) [App (Arith Mod IntT) [var «h»; int 256]];
+            App (FromTo IntT CharT) [App (Arith (Mod RoundDown) IntT) [var «h»; int 256]];
             (capp (var «char_list») (var «t»)) ])
         ]
     ]
