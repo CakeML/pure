@@ -1214,7 +1214,7 @@ Theorem pure_vars_pure_apply_subst_DBVar_o_f[local,simp]:
     pure_vars (pure_apply_subst (DBVar o_f s) t) =
     pure_vars t DIFF FDOM s
 Proof
-  recInduct freecvars_ind >> rw[pure_apply_subst, pure_vars] >>
+  ho_match_mp_tac itype_ind >> rw[pure_apply_subst, pure_vars] >>
   simp[MAP_MAP_o, combinTheory.o_DEF, BIGUNION_DIFF_LIST_TO_SET]
   >- (ntac 2 AP_TERM_TAC >> rw[MAP_EQ_f])
   >- (ntac 2 AP_TERM_TAC >> rw[MAP_EQ_f])
@@ -1224,7 +1224,7 @@ Proof
 QED
 
 Theorem generalise:
-  (∀t db avoid s new sub ty.
+  (∀db avoid s t new sub ty.
     generalise db avoid s t = (new,sub,ty) ⇒
       s SUBMAP sub ∧
       CARD (FDOM sub DIFF FDOM s) = new ∧
@@ -1235,7 +1235,7 @@ Theorem generalise:
       (∀sup. sub SUBMAP sup ⇒
         pure_apply_subst (DBVar o_f (FDIFF sup (domain avoid))) t = ty)
     ) ∧
-  (∀ts db avoid s new sub tys.
+  (∀db avoid s ts new sub tys.
     generalise_list db avoid s ts = (new,sub,tys) ⇒
       s SUBMAP sub ∧
       CARD (FDOM sub DIFF FDOM s) = new ∧
@@ -1247,15 +1247,20 @@ Theorem generalise:
         MAP (pure_apply_subst (DBVar o_f (FDIFF sup (domain avoid)))) ts = tys)
       )
 Proof
-  Induct >> rpt gen_tac >> strip_tac >>
+  ho_match_mp_tac generalise_ind >> rpt conj_tac >>
+  rpt gen_tac >> rpt (disch_then strip_assume_tac) >>
+  rpt gen_tac >> rpt (disch_then strip_assume_tac) >>
   gvs[generalise_def, pure_vars, pure_apply_subst]
-  >- (pairarg_tac >> gvs[pure_vars] >> first_x_assum drule >> strip_tac >> gvs[])
-  >- (pairarg_tac >> gvs[pure_vars] >> first_x_assum drule >> strip_tac >> gvs[])
+  >- (pairarg_tac >> gvs[pure_vars])
+  >- (pairarg_tac >> gvs[pure_vars])
   >- (
+    qpat_x_assum `∀n1 s' t1'. (n1,s',t1') = _ ⇒ _` $
+      qspecl_then [`FST (generalise db avoid s t)`,
+                   `FST (SND (generalise db avoid s t))`,
+                   `SND (SND (generalise db avoid s t))`] $ assume_tac o SRULE [] >>
     pairarg_tac >> gvs[] >> pairarg_tac >> gvs[pure_vars] >>
-    ntac 2 (first_x_assum drule >> strip_tac >> gvs[]) >>
     irule_at Any SUBMAP_TRANS >> goal_assum drule >> simp[] >>
-    rename1 `s1 SUBMAP s2` >> rename1 `s2 SUBMAP s3` >>
+    rename [`s1 SUBMAP s2`, `s2 SUBMAP s3`] >>
     imp_res_tac SUBMAP_FDOM_SUBSET >> gvs[] >>
     drule_all SUBSET_TRANS >> strip_tac >>
     imp_res_tac SUBSET_INTER2 >> simp[] >>
@@ -1283,11 +1288,11 @@ Proof
       fs[FRANGE_DEF, SUBMAP_DEF] >> metis_tac[]
       )
     )
-  >- (pairarg_tac >> gvs[pure_vars] >> first_x_assum drule >> strip_tac >> gvs[])
-  >- (pairarg_tac >> gvs[pure_vars] >> first_x_assum drule >> strip_tac >> gvs[])
+  >- (pairarg_tac >> gvs[pure_vars])
+  >- (pairarg_tac >> gvs[pure_vars])
   >- (
     gvs[FLOOKUP_o_f, FLOOKUP_FDIFF, domain_lookup] >>
-    Cases_on `lookup n avoid` >> gvs[pure_vars, domain_lookup] >>
+    Cases_on `lookup c avoid` >> gvs[pure_vars, domain_lookup] >>
     last_x_assum mp_tac >> reverse CASE_TAC >> gvs[] >> strip_tac >> gvs[]
     >- (
       conj_tac >- (gvs[FLOOKUP_DEF, pure_vars, EXTENSION] >> metis_tac[]) >>
@@ -1303,10 +1308,13 @@ Proof
     metis_tac[FRANGE_DOMSUB_SUBSET, SUBSET_DEF]
     )
   >- (
+    qpat_x_assum `∀n1 s' t1'. (n1,s',t1') = _ ⇒ _` $
+      qspecl_then [`FST (generalise db avoid s t)`,
+                   `FST (SND (generalise db avoid s t))`,
+                   `SND (SND (generalise db avoid s t))`] $ assume_tac o SRULE [] >>
     pairarg_tac >> gvs[] >> pairarg_tac >> gvs[] >>
-    ntac 2 (first_x_assum drule >> strip_tac >> gvs[]) >>
     irule_at Any SUBMAP_TRANS >> goal_assum drule >> simp[] >>
-    rename1 `s1 SUBMAP s2` >> rename1 `s2 SUBMAP s3` >>
+    rename [`s1 SUBMAP s2`, `s2 SUBMAP s3`] >>
     imp_res_tac SUBMAP_FDOM_SUBSET >> gvs[] >>
     drule_all SUBSET_TRANS >> strip_tac >>
     imp_res_tac SUBSET_INTER2 >> simp[] >>
