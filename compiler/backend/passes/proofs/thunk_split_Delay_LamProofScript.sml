@@ -320,37 +320,37 @@ Theorem split_Delay_Lam_soundness_Prim:
                   (λ(e',vc'). (e'::l',vc')) (split_Delayed_Lam e vc map))
                ([],vc) xs = (xs',vc') ∧ map_ok map ∧ cmp_of map = compare ∧
          vars_ok vc ∧ FDOM (to_fmap map) = set map_l ∧
-         EVERY (λa. cexp_wf a) xs ∧
+         EVERY cexp_wf xs ∧
          set map_l ⊆ set_of vc ∧
          FRANGE (to_fmap map) ⊆ set_of vc ∧
          DISJOINT (set map_l) (FRANGE (to_fmap map)) ∧
          DISJOINT (FRANGE (to_fmap map))
-                  (BIGUNION (set (MAP (λa. freevars a) (MAP (λa. exp_of a) xs)))) ∧
+                  (BIGUNION (set (MAP freevars (MAP exp_of xs)))) ∧
          DISJOINT (FRANGE (to_fmap map))
-                  (BIGUNION (set (MAP (λa. boundvars a) (MAP (λa. exp_of a) xs)))) ∧
-         BIGUNION (set (MAP (λa. freevars a) (MAP (λa. exp_of a) xs)))
+                  (BIGUNION (set (MAP boundvars (MAP exp_of xs)))) ∧
+         BIGUNION (set (MAP freevars (MAP exp_of xs)))
                   ⊆ set_of vc ∧
-         BIGUNION (set (MAP (λa. boundvars a) (MAP (λa. exp_of a) xs)))
+         BIGUNION (set (MAP boundvars (MAP exp_of xs)))
                   ⊆ set_of vc ∧
          ALL_DISTINCT map_l ⇒
          ∃ys ys'.
-           BIGUNION (set (MAP (λa. cns_arities a) xs)) = BIGUNION (set (MAP (λa. cns_arities a) xs')) ∧
+           BIGUNION (set (MAP cns_arities xs)) = BIGUNION (set (MAP cns_arities xs')) ∧
            set_of vc ⊆ set_of vc' ∧ vars_ok vc' ∧
-           BIGUNION (set (MAP (λa. freevars a) (MAP (λa. exp_of a) xs'))) ⊆
+           BIGUNION (set (MAP freevars (MAP exp_of xs'))) ⊆
                     set_of vc' ∧
-           BIGUNION (set (MAP (λa. boundvars a) (MAP (λa. exp_of a) xs'))) ⊆
+           BIGUNION (set (MAP boundvars (MAP exp_of xs'))) ⊆
                     set_of vc' ∧
-           BIGUNION (set (MAP (λa. boundvars a) ys)) ∩
+           BIGUNION (set (MAP boundvars ys)) ∩
                     COMPL
-                    (BIGUNION (set (MAP (λa. boundvars a) (MAP (λa. exp_of a) xs)))) =
+                    (BIGUNION (set (MAP boundvars (MAP exp_of xs)))) =
            set_of vc' ∩ COMPL (set_of vc) ∧
-           LIST_REL thunk_Delay_Lam$exp_rel (MAP (λa. exp_of a) xs) ys ∧
+           LIST_REL thunk_Delay_Lam$exp_rel (MAP exp_of xs) ys ∧
            LIST_REL full_exp_rel ys ys' ∧
-           MAP (λa. exp_of a) xs'
+           MAP exp_of xs'
            = MAP (λe. FOLDL (λe v.
                                replace_Force (Var (to_fmap map ' v))
                                              v e) e map_l) ys' ∧
-           EVERY (λa. cexp_wf a) xs'
+           EVERY cexp_wf xs'
 Proof
   Induct \\ rw [PULL_EXISTS]
   \\ pairarg_tac \\ gs [] \\ pairarg_tac \\ gvs []
@@ -654,7 +654,7 @@ Theorem split_Delay_Lam_soundness_rows:
                              (OPTION_MAP (λ(a, e). (a, exp_of e)) fallthrough)))
                   (FRANGE (to_fmap map)) ∧
          DISJOINT (set map_l) (FRANGE (to_fmap map)) ∧
-         EVERY (λa. cexp_wf a) (MAP (SND ∘ SND) rows) ∧
+         EVERY cexp_wf (MAP (SND ∘ SND) rows) ∧
          set map_l ⊆ set_of vc1 ∧
          FRANGE (to_fmap map) ⊆ set_of vc1 ∧
          boundvars (rows_of m
