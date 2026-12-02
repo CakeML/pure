@@ -144,16 +144,9 @@ QED
 
 Theorem better_texp_induction =
         TypeBase.induction_of “:'a texp”
-          |> Q.SPECL [‘P’,
-                      ‘λxs. ∀v e. MEM (v,e) xs ⇒ P e’,
-                      ‘λ(v,e). P e’,
-                      ‘λlbs. ∀pat e. MEM (pat, e) lbs ⇒ P e’,
-                      ‘λ(nm,e). P e’,
-                      ‘λes. ∀e. MEM e es ⇒ P e’]
-          |> CONV_RULE (LAND_CONV (SCONV [DISJ_IMP_THM, FORALL_AND_THM,
-                                          pairTheory.FORALL_PROD,
-                                          DECIDE “(p ∧ q ⇒ q) ⇔ T”]))
-          |> UNDISCH |> CONJUNCTS |> hd |> DISCH_ALL
+          |> Q.SPEC ‘P’
+          |> SRULE [pairTheory.FORALL_PROD, pairTheory.setSND_thm,
+                    pred_setTheory.IN_ABS, PULL_EXISTS]
 
 val _ = TypeBase.update_induction better_texp_induction
 
