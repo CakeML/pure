@@ -120,7 +120,7 @@ Proof
   >- (first_x_assum $ drule_at Any >> simp[MAP_MAP_o, Cong MAP_CONG])
   >- (pop_assum
       (fn th => rpt $ first_x_assum (fn ith => mp_then Any assume_tac ith th))>>
-      simp[MAP_MAP_o, combinTheory.o_DEF] >> simp[Cong MAP_CONG]) >>~-
+      simp[MAP_MAP_o, combinTheory.o_DEF] >> AP_TERM_TAC >> gvs[MAP_EQ_f]) >>~-
   ([‘rows_of’],
    pop_assum
      (fn th => rpt $ first_x_assum (fn ith => mp_then Any assume_tac ith th)) >>
