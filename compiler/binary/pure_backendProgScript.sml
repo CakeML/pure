@@ -29,7 +29,7 @@ val r = translate var_setTheory.invent_var_aux_def;
 val r = translate rich_listTheory.REPLICATE;
 val r = translate var_setTheory.invent_var_def;
 val r = translate FLAT;
-val r = translate var_setTheory.empty_vars_def;
+val r = translate (var_setTheory.empty_vars_def |> CONV_RULE (RHS_CONV EVAL));
 
 val res = translate_no_ind pure_namesTheory.extract_names_def;
 
@@ -131,8 +131,8 @@ val r = translate compile_exndef_def;
 val r = translate compile_typedefs_def;
 val r = translate compile_namespace_def;
 val r = translate pure_configTheory.max_FFI_return_size_def;
-val r = translate state_to_cakeTheory.strle_exp_def;
-val r = translate state_to_cakeTheory.char_list_exp_def;
+val r = translate (state_to_cakeTheory.strle_exp_def |> CONV_RULE (RHS_CONV EVAL));
+val r = translate (state_to_cakeTheory.char_list_exp_def |> CONV_RULE (RHS_CONV EVAL));
 val r = translate preamble_def;
 val r = translate state_to_cakeTheory.cexp_var_prefix_def;
 val r = translate state_to_cakeTheory.compile_atomop_def;

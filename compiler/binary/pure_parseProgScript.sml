@@ -147,7 +147,6 @@ val _ = register_type “:expAST”;
 
 val r = translate listTheory.LIST_REL_def;
 val r = translate purePEGTheory.mktoklf_def;
-val r = translate purePEGTheory.purePEG_def;
 
 val r = translate (def_of_const ``validAddSym``);
 
@@ -184,12 +183,51 @@ Proof
   SRW_TAC [] [finite_mapTheory.FLOOKUP_DEF]
 QED
 
-val r = translate (def_of_const ``coreloop`` |> RW [INTRO_FLOOKUP]
-                   |> SPEC_ALL |> RW1 [FUN_EQ_THM]);
+(* add_Dlet only accepts top-level vals whose code does not call functions
+   (no_ptr_eq), so purePEG is not translated as a value: its rules are
+   unfolded into a lookup function and the parser loop is specialised *)
 
-val r = translate ispegexecTheory.peg_exec_def;
+Definition pure_peg_rules_def:
+  pure_peg_rules n i x r eo errs y z =
+    case FLOOKUP purePEG.rules n of
+    | NONE => Looped
+    | SOME v => ispegexec$EV v i x r eo errs y z
+End
 
-val r = translate string_to_cst_def;
+Theorem option_CASE_FLOOKUP_SIMP[local]:
+  option_CASE (FLOOKUP FEMPTY n) f h = f ∧
+  option_CASE (FLOOKUP (m |+ (a,b)) n) f h =
+  if n = a then h b else option_CASE (FLOOKUP m n) f h
+Proof
+  rw [] >> gvs [finite_mapTheory.FLOOKUP_SIMP]
+QED
+
+val r = translate (pure_peg_rules_def
+                   |> SRULE [purePEGTheory.purePEG_def, finite_mapTheory.FUPDATE_LIST,
+                             FOLDL, option_CASE_FLOOKUP_SIMP]);
+
+Definition pure_coreloop_def:
+  pure_coreloop s = coreloop purePEG s
+End
+
+val purePEG_fields =
+  map (SIMP_CONV (srw_ss()) [purePEGTheory.purePEG_def])
+    [“purePEG.anyEOF”, “purePEG.tokFALSE”, “purePEG.tokEOF”,
+     “purePEG.notFAIL”, “purePEG.iFAIL”] |> LIST_CONJ;
+
+val r = translate (def_of_const ``coreloop`` |> ISPEC ``purePEG``
+                   |> RW [INTRO_FLOOKUP] |> RW1 [FUN_EQ_THM]
+                   |> RW [GSYM pure_peg_rules_def, GSYM pure_coreloop_def,
+                          purePEG_fields]);
+
+Definition pure_peg_exec_def:
+  pure_peg_exec e i p r eo errs k fk = ispeg_exec purePEG e i p r eo errs k fk
+End
+
+val r = translate (pure_peg_exec_def
+                   |> RW [ispegexecTheory.peg_exec_def, GSYM pure_coreloop_def]);
+
+val r = translate (string_to_cst_def |> RW [GSYM pure_peg_exec_def]);
 
 (*-----------------------------------------------------------------------*
    AST translations
@@ -377,6 +415,9 @@ val r = translate (def_of_const “ast_to_cexp$decls_to_letrec”);
 (* ------------------------------------------------------------------- *)
 
 val r = translate string_to_asts_def;
+val r = translate (pure_varsTheory.empty_def |> CONV_RULE (RHS_CONV EVAL));
+val _ = use_mem_intro := true; (* MEM is x IN set l in HOL master *)
 val r = translate ast_to_cexpTheory.cexp_wf_alt_def; (* TODO bad induction *)
+val _ = use_mem_intro := false;
 val r = translate pure_cexpTheory.NestedCase_free_def; (* TODO bad induction *)
 val r = translate string_to_cexp_def;
