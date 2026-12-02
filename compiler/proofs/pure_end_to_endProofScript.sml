@@ -20,7 +20,8 @@ Overload code_in_memory =
           (backendProof$heap_regs conf.stack_conf.reg_names)
           mc c'.lab_conf.shmem_extra ms``
 
-Overload prunes = ``λpt mt. ∃ct. itree_rel pt ct ∧ prune ffi_convention F ct mt``
+Overload prunes = ``λpt mt. ∀xs. EVERY ffi_convention xs ⇒
+                       ∃ct. itree_rel pt ct ∧ same_up_to_oom F ct mt xs``
 
 Theorem end_to_end_correctness:
   compile_to_ast c s = SOME cake ∧
@@ -31,11 +32,11 @@ Theorem end_to_end_correctness:
             prunes (pure_semantics$itree_of (exp_of ce)) (machine_sem_itree m)
 Proof
   rw[] >> drule pure_compilerProofTheory.compiler_correctness >>
-  strip_tac >> simp[] >>
-  PairCases_on `m` >> PairCases_on `code` >>
-  gvs[ffi_convention_def] >> goal_assum drule >>
-  irule itree_compile_correct >> gvs[PULL_EXISTS, GSYM ffi_convention_def] >>
-  rpt $ goal_assum $ drule_at Any >> simp[]
+  strip_tac >> simp[] >> rw[] >>
+  PairCases_on `m` >> PairCases_on `code` >> gvs[] >>
+  `∀po. safe_itree ffi_convention (itree_semantics po cake)` by simp[] >>
+  gvs[ffi_convention_def] >> drule_all itree_compile_correct >>
+  strip_tac >> qexists `itree_semantics po cake` >> simp[]
 QED
 
 (* Making sure no proofs were cheated on the way here. *)
