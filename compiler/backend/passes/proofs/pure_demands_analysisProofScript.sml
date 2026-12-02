@@ -446,7 +446,7 @@ Theorem compute_freevars_soundness_lemma:
                       cmp_of (compute_freevars e) = compare ∧
                       (FDOM (to_fmap (compute_freevars e))) = freevars (exp_of e))
                       ⇒ ∀m1 m2. FOLDR (λe m. union m (compute_freevars e)) m1 l = m2 ∧
-                                EVERY (λa. NestedCase_free a) l ∧
+                                EVERY NestedCase_free l ∧
                                 map_ok m1 ∧ cmp_of m1 = compare ⇒
                                 map_ok m2 ∧ cmp_of m2 = compare ∧
                                 (FDOM (to_fmap m2))
@@ -496,7 +496,7 @@ Theorem compute_freevars_soundness_lemma3:
            FDOM (to_fmap (compute_freevars e)) = freevars (exp_of e))
     ⇒ ∀m1 m2. FOLDR (λ(_, vL, e') m. union (FOLDR (λv m. delete m v) (compute_freevars e') vL)
                                            m) m1 rows = m2 ∧
-              EVERY (λa. NestedCase_free a) (MAP (SND o SND) rows) ∧
+              EVERY NestedCase_free (MAP (SND o SND) rows) ∧
               map_ok m1 ∧ cmp_of m1 = compare ⇒
               map_ok m2 ∧ cmp_of m2 = compare ∧
               (FDOM (to_fmap m2))
@@ -953,7 +953,7 @@ Theorem fixpoint1_App_lemma2:
                         map_ok dwas ∧ cmp_of dwas = compare) ⇒
     ∀bL c fds bL2 ds2 binds.
       fixpoint_demands_App bL (MAP (λe. fixpoint1 c e fds) l) = (bL2, ds2) ∧
-      EVERY (λa. cexp_wf a) l ∧
+      EVERY cexp_wf l ∧
       (∀v. v ∈ FDOM (to_fmap fds) ⇒
            ∃args body. LENGTH args = LENGTH (to_fmap fds ' v) ∧
                        MEM (v, ZIP (args, to_fmap fds ' v), body) binds) ∧
@@ -1058,7 +1058,7 @@ Theorem fixpoint1_AtomOp_lemma:
            ∃args body.
              LENGTH args = LENGTH (to_fmap fds ' v) ∧
              MEM (v,ZIP (args,to_fmap fds ' v),body) binds) ∧
-      EVERY (λa. cexp_wf a) eL ∧
+      EVERY cexp_wf eL ∧
       map_ok fds ∧ cmp_of fds = compare ∧
       l = MAP (λe. fixpoint1 c e fds) eL ∧
       m = FOLDR (λ(ds, _) m. union ds m) (empty compare) l ⇒
@@ -1163,7 +1163,7 @@ Theorem fixpoint1_Case_lemma:
              LENGTH args = LENGTH (to_fmap fds ' v) ∧
              MEM (v,ZIP (args,to_fmap fds ' v),body) binds) ∧
       map_ok fds ∧ cmp_of fds = compare ∧
-      EVERY (λa. cexp_wf a) (MAP (SND o SND) rows) ∧
+      EVERY cexp_wf (MAP (SND o SND) rows) ∧
       l = MAP (λ(cons, vL, (e : α cexp)).
                  FOLDR (λv m. delete m v)
                        (FST (fixpoint1 (IsFree vL c) e
@@ -3134,10 +3134,6 @@ Proof
           >- (rename1 ‘SOME (_, _) = fd'’
               \\ Cases_on ‘fd'’ \\ gs []
               \\ drule FOLDL_delete_ok \\ simp [SF ETA_ss])
-          >- (gs [letrecs_distinct_def, MAP_MAP_o, combinTheory.o_DEF,
-                  LAMBDA_PROD, SF ETA_ss]
-              \\ irule letrecs_distinct_adds_demands
-              \\ simp [])
           >- (gs [letrecs_distinct_def, MAP_MAP_o, combinTheory.o_DEF,
                   LAMBDA_PROD, SF ETA_ss]
               \\ irule letrecs_distinct_adds_demands
