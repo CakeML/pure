@@ -111,30 +111,10 @@ Proof
   >- (
       rename1 ‘Prim’ >> gs[eval_wh_to_def] >>
       Cases_on `p` >> gvs[] >>
-      gvs[AllCaseEqs(),MAP_EQ_CONS,DISJ_IMP_THM,FORALL_AND_THM] >>
-      rw[] >> gvs[freevars_wh_def, EL_MAP, MEM_MAP, PULL_EXISTS]
-      >- (
-        EVERY_CASE_TAC >> gvs[freevars_wh_def] >>
-        first_x_assum (qspec_then `EL 1 xs` assume_tac) >> gvs[EL_MEM] >>
-        res_tac >> goal_assum drule >> gvs[EL_MEM]
-        )
-      >- (
-        EVERY_CASE_TAC >> gvs[freevars_wh_def] >>
-        first_x_assum (qspec_then `EL 2 xs` assume_tac) >> gvs[EL_MEM] >>
-        res_tac >> goal_assum drule >> gvs[EL_MEM]
-        )
-      >- (EVERY_CASE_TAC >> gvs[freevars_wh_def])
-      >- (
-        EVERY_CASE_TAC >> gvs[freevars_wh_def, LENGTH_EQ_NUM_compute] >>
-        res_tac >> last_x_assum irule >>
-        simp[freevars_wh_def, MEM_FLAT, MEM_MAP, PULL_EXISTS] >>
-        goal_assum $ drule_at Any >> simp[EL_MEM]
-        )
-      >- (EVERY_CASE_TAC >> gvs[freevars_wh_def])
-      >- (
-        EVERY_CASE_TAC >> gvs[freevars_wh_def, LENGTH_EQ_NUM_compute] >>
-        metis_tac[]
-        )
+      Cases_on ‘k = 0’ >> gvs[LENGTH_EQ_NUM_compute] >>
+      EVERY_CASE_TAC >>
+      gvs[freevars_wh_def, MEM_MAP, PULL_EXISTS, LENGTH_EQ_NUM_compute] >>
+      metis_tac[EL_MEM]
       )
 QED
 

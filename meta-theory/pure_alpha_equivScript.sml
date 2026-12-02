@@ -554,24 +554,19 @@ Proof
   >- (
     IF_CASES_TAC >> gvs[perm_wh_def] >>
     gvs[subst_funs_eqvt, pure_miscTheory.PAIR_MAP_ALT]
+    )
+  >- (
+    Cases_on ‘p’ >> gvs[perm_wh_def] >> rw[] >>
+    gvs[LENGTH_EQ_NUM_compute, perm_wh_def] >>
+    simp[MAP_MAP_o, combinTheory.o_DEF, combinTheory.K_DEF] >>
+    EVERY_CASE_TAC >> gvs[perm_wh_def]
     ) >>
   TOP_CASE_TAC >> gvs[perm_wh_def]
-  >- (IF_CASES_TAC >> gvs[perm_wh_def, LENGTH_EQ_NUM_compute])
-  >- (CONV_TAC $ DEPTH_CONV ETA_CONV >> simp[])
-  >- (IF_CASES_TAC >> gvs[perm_wh_def, LENGTH_EQ_NUM_compute])
-  >- (IF_CASES_TAC >> gvs[perm_wh_def, LENGTH_EQ_NUM_compute])
-  >- (
-    simp[MAP_MAP_o, combinTheory.o_DEF] >> EVERY_CASE_TAC >> gvs[perm_wh_def]
-    )
-  >- (
-    IF_CASES_TAC >> gvs[LENGTH_EQ_NUM_compute, perm_wh_def, MEM_MAP]
-    )
   >- (
     IF_CASES_TAC >> gvs[perm_wh_def, LENGTH_EQ_NUM_compute] >>
     gvs[DISJ_IMP_THM, FORALL_AND_THM] >> pop_assum $ assume_tac o GSYM >>
     EVERY_CASE_TAC >> gvs[perm_wh_def]
     )
-  >- (CONV_TAC $ DEPTH_CONV ETA_CONV >> simp[])
   >- (
     IF_CASES_TAC >> gvs[perm_wh_def, LENGTH_EQ_NUM_compute] >>
     gvs[DISJ_IMP_THM, FORALL_AND_THM] >> pop_assum $ assume_tac o GSYM >>
@@ -586,7 +581,7 @@ Proof
   >- (
     simp[MAP_MAP_o, combinTheory.o_DEF] >>
     qmatch_goalsub_abbrev_tac `MAP f xs` >>
-    qpat_abbrev_tac `g = λa. eval_wh_to _ (_ a)` >>
+    qpat_abbrev_tac `g = λa. f (_ a)` >>
     `MAP g xs = MAP (λa. perm_wh v1 v2 (f a)) xs` by (
       rw[MAP_EQ_f] >> unabbrev_all_tac >> gvs[] >>
       first_x_assum $ irule o GSYM >> goal_assum drule) >>
@@ -603,7 +598,7 @@ Proof
     simp[MAP_MAP_o, combinTheory.o_DEF] >>
     Cases_on `LENGTH xs = 2` >> gvs[perm_wh_def] >>
     gvs[LENGTH_EQ_NUM_compute, DISJ_IMP_THM, FORALL_AND_THM] >>
-    pop_assum $ assume_tac o GSYM >>
+    rpt (qpat_x_assum ‘perm_wh _ _ (eval_wh_to _ _) = _’ (assume_tac o GSYM)) >>
     Cases_on `eval_wh_to (k - 1) h` >> gvs[perm_wh_def] >>
     Cases_on `eval_wh_to (k - 1) h'` >> gvs[perm_wh_def]
     )
