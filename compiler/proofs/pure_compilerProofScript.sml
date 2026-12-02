@@ -7,8 +7,8 @@ Ancestors
   ltree llist bag pred_set relation
   rich_list finite_map pure_demand pure_obs_sem_equal
   pure_cexp pure_to_cakeProof pureParse pure_inferenceProof
-  pure_letrec_cexpProof pure_demands_analysisProof fromSexp
-  simpleSexpParse state_to_cakeProof pure_compiler
+  pure_letrec_cexpProof pure_demands_analysisProof mlsexp
+  ast_sexp state_to_cakeProof pure_compiler
   pure_inline_cexpProof pure_letrecProof
 Libs
   term_tactic dep_rewrite BasicProvers
@@ -100,10 +100,11 @@ Theorem compiler_correctness:
     ∃pure_ce ns.
       string_to_cexp s = SOME (pure_ce, ns) ∧
       safe_itree $ itree_of (exp_of pure_ce) ∧
-      itree_rel
-         (itree_of (exp_of pure_ce))
-         (itree_semantics cake) ∧
-      itree_semantics$safe_itree ffi_convention (itree_semantics cake)
+      ∀po.
+        itree_rel
+           (itree_of (exp_of pure_ce))
+           (itree_semantics po cake) ∧
+        itree_semantics$safe_itree ffi_convention (itree_semantics po cake)
 Proof
   rw[] >> gvs[compile_to_ast_def, frontend_def, AllCaseEqs()] >>
   map_every qabbrev_tac [
@@ -147,10 +148,11 @@ Theorem alternative_compiler_correctness:
       string_to_cexp s = SOME (ce', ns) ∧
       compile_to_ast c s = SOME cake ∧
       itree_of (exp_of ce) = itree_of (exp_of ce') ∧
-      itree_rel
-         (itree_of (exp_of ce'))
-         (itree_semantics cake) ∧
-      itree_semantics$safe_itree ffi_convention (itree_semantics cake)
+      ∀po.
+        itree_rel
+           (itree_of (exp_of ce'))
+           (itree_semantics po cake) ∧
+        itree_semantics$safe_itree ffi_convention (itree_semantics po cake)
 Proof
   strip_tac >> assume_tac $ Q.GEN `cake` compiler_correctness >>
   gvs[compile_to_ast_alt_def, frontend_def, AllCaseEqs()] >>
@@ -169,23 +171,16 @@ QED
 
 Definition string_to_ast_def:
   string_to_ast s =
-    case parse_sexp (MAP (λx. (x,ARB)) s) of
+    case fromString (implode s) of
     | NONE => NONE
-    | SOME x => sexplist sexpdec x
+    | SOME x => to_dec_list x
 End
 
 Theorem string_to_ast_ast_to_string:
   string_to_ast (ast_to_string p) = SOME p
 Proof
-  fs [string_to_ast_def,ast_to_string_def,AllCaseEqs()]
-  \\ fs [fromSexpTheory.sexplist_SOME,PULL_EXISTS]
-  \\ qabbrev_tac ‘l1 = print_sexp (listsexp (MAP decsexp p))’
-  \\ qabbrev_tac ‘l2 = MAP (λx. (x,ARB:locs)) l1’
-  \\ irule_at Any simpleSexpParseTheory.parse_print
-  \\ qexists_tac ‘MAP decsexp p’ \\ fs []
-  \\ fs [Abbr‘l2’] \\ fs [MAP_MAP_o,combinTheory.o_DEF,SF ETA_ss]
-  \\ irule fromSexpTheory.listsexp_valid
-  \\ fs [EVERY_MEM,MEM_MAP,PULL_EXISTS]
+  simp [string_to_ast_def, ast_to_string_def, fromString_sexp_to_string,
+        to_from_dec_list_ok]
 QED
 
 
@@ -197,10 +192,11 @@ Theorem pure_compiler_to_string_correct:
     string_to_cexp s = SOME (pure_ce,ns) ∧
     string_to_ast t = SOME cake ∧
     safe_exp (exp_of pure_ce) ∧
-    itree_rel
-       (itree_of (exp_of pure_ce))
-       (itree_semantics cake) ∧
-    itree_semantics$safe_itree ffi_convention (itree_semantics cake)
+    ∀po.
+      itree_rel
+         (itree_of (exp_of pure_ce))
+         (itree_semantics po cake) ∧
+      itree_semantics$safe_itree ffi_convention (itree_semantics po cake)
 Proof
   rw[compile_to_string] >> simp[string_to_ast_ast_to_string] >>
   drule compiler_correctness >> simp[]

@@ -8,5 +8,6 @@ INCLUDES = .. \
            ../backend/passes \
            ../backend/passes/proofs \
            $(CAKEMLDIR)/compiler/parsing \
+           $(CAKEMLDIR)/basis/pure \
            $(HOLDIR)/examples/bootstrap \
            $(CAKEMLDIR)/compiler/backend/proofs
