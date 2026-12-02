@@ -10,6 +10,9 @@ Ancestors
 Libs
   BasicProvers dep_rewrite
 
+(* regexp_compiler (an ancestor via CakeML's mlvector) defines sub *)
+val _ = temp_remove_ovl_mapping "sub" {Thy = "regexp_compiler", Name = "sub"};
+
 Definition apps_ok_def:
   apps_ok (apps : mlstring |-> exp) ⇔
     (* each substition replaces a ‘Var n’ by ‘App (Var n) arg’ *)
@@ -592,7 +595,7 @@ Proof
   >- (
     CASE_TAC >> gvs[]
     >- (
-      qsuff_tac `get_atoms (MAP (λa. eval_wh_to (k − 1) a) ys) = NONE`
+      qsuff_tac `get_atoms (MAP (eval_wh_to (k − 1)) ys) = NONE`
       >- (rw[] >> qexists_tac `0` >> simp[]) >>
       gvs[get_atoms_NONE_eq]
       \\ gs [EVERY_MAP, MEM_MAP, EVERY_MEM, MEM_EL, PULL_EXISTS,
@@ -624,7 +627,7 @@ Proof
     >- (
       gvs[get_atoms_SOME_NONE_eq, EL_MAP] >>
       qsuff_tac
-        `∃ck. get_atoms (MAP (λa. eval_wh_to (ck + k − 1) a) ys) = SOME NONE`
+        `∃ck. get_atoms (MAP (eval_wh_to (ck + k − 1)) ys) = SOME NONE`
       >- (rw[] >> qexists_tac `ck` >> simp[]) >>
       simp[get_atoms_SOME_NONE_eq]
       \\ gvs [EXISTS_MAP, EVERY_MEM, EXISTS_MEM, MEM_EL, PULL_EXISTS,
@@ -640,7 +643,7 @@ Proof
     ) >>
     rename1 `SOME (SOME as)` >>
     qsuff_tac
-      `∃ck. get_atoms (MAP (λa. eval_wh_to (ck + k − 1) a) ys) = SOME (SOME as)`
+      `∃ck. get_atoms (MAP (eval_wh_to (ck + k − 1)) ys) = SOME (SOME as)`
     >- (
       rw[]
       \\ qexists_tac `ck` \\ simp[]
@@ -938,7 +941,8 @@ Theorem letrecs_ok_lambdify_all:
 Proof
   recInduct freevars_ind >>
   rw[lambdify_all_def, letrec_recurse_def, letrecs_ok_def] >>
-  gvs[GSYM lambdify_all_def]
+  gvs[GSYM lambdify_all_def,
+      GSYM (REWRITE_RULE [GSYM FUN_EQ_THM] lambdify_all_def)]
   >- simp[EVERY_MAP, EVERY_MEM] >>
   irule letrecs_ok_lambdify_one >> simp[] >>
   simp[MAP_MAP_o, combinTheory.o_DEF, LAMBDA_PROD] >>
