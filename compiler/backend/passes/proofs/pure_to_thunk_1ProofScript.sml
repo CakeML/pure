@@ -1863,8 +1863,8 @@ Proof
       \\ gvs [LENGTH_EQ_NUM_compute, DECIDE “∀n. n < 3 ⇔ n = 0 ∨ n = 1 ∨ n = 2”,
               SF DNF_ss]
       \\ rename [‘eval_wh_to (k - 1) x1’, ‘tick_rel x1 x2’]
-      \\ qpat_assum ‘∀y. tick_rel x1 y ⇒ _’
-           (drule_all_then (qx_choose_then ‘j’ assume_tac))
+      \\ qpat_x_assum ‘tick_rel x1 _’ assume_tac
+      \\ first_assum (drule_all_then (qx_choose_then ‘j’ assume_tac))
       \\ reverse (Cases_on ‘∃s xs. eval_wh_to (k - 1) x1 = wh_Constructor s xs’)
       >- (
         qexists_tac ‘j’
@@ -1884,11 +1884,11 @@ Proof
         \\ IF_CASES_TAC \\ gs [])
       \\ gs [Once DISJ_EQ_IMP]
       \\ rename [‘if s = «True» then _ (k - 1) y1 else _’, ‘tick_rel y1 y2’]
-      \\ qpat_assum ‘∀y. tick_rel y1 y ⇒ _’
-           (drule_then (qx_choose_then ‘j1’ assume_tac))
+      \\ qpat_x_assum ‘tick_rel y1 _’ assume_tac
+      \\ first_assum (drule_then (qx_choose_then ‘j1’ assume_tac))
       \\ rename [‘if _ then _ else _ (k - 1) z1’, ‘tick_rel z1 z2’]
-      \\ qpat_x_assum ‘∀y. tick_rel z1 y ⇒ _’
-           (drule_then (qx_choose_then ‘j2’ assume_tac))
+      \\ qpat_x_assum ‘tick_rel z1 _’ assume_tac
+      \\ first_x_assum (drule_then (qx_choose_then ‘j2’ assume_tac))
       \\ IF_CASES_TAC \\ gs []
       >- (
         Cases_on ‘eval_wh_to (k - 1) y1 = wh_Diverge’ \\ gs []
@@ -1976,12 +1976,20 @@ Proof
       \\ ‘ys ≠ []’
         by (strip_tac \\ gs [])
       \\ gs [MEM_EL, PULL_EXISTS]
+      \\ ‘∀x y. tick_rel x y ⇒
+            ∃j. tick_wh_rel (eval_wh_to (k - 1) x)
+                            (eval_wh_to (j + k - 1) y)’
+        by (rw []
+            \\ first_x_assum (irule_at Any) \\ gs []
+            \\ qexists_tac ‘0’ \\ gs []
+            \\ Cases_on ‘ys’ \\ gs [])
+      \\ qpat_x_assum ‘∀x n. _ < _ ⇒ _’  kall_tac
       \\ ‘∀n. n < LENGTH ys ⇒
             ∃j. tick_wh_rel (eval_wh_to (k - 1) (EL n xs))
                             (eval_wh_to (j + k - 1) (EL n ys))’
-        by (rw [] \\ first_x_assum irule \\ gs [])
-      \\ qpat_x_assum ‘∀n. _ < _ ⇒ ∀y. _’ kall_tac
+        by rw []
       \\ qpat_x_assum ‘∀n. _ < _ ⇒ tick_rel _ _’ kall_tac
+      \\ qpat_x_assum ‘∀x y. _’ kall_tac
       \\ gs [get_atoms_def]
       \\ IF_CASES_TAC \\ gs []
       >- (
@@ -2161,8 +2169,8 @@ Proof
     \\ Cases_on ‘eval_wh_to (k - 1) x1 = wh_Diverge ∨
                  eval_wh_to (k - 1) x1 = wh_Error’
     >- (
-      qpat_x_assum ‘∀y. tick_rel x1 y ⇒ _’
-        (drule_then (qx_choose_then ‘j’ assume_tac))
+      qpat_x_assum ‘tick_rel x1 _’ assume_tac
+      \\ first_x_assum (drule_then (qx_choose_then ‘j’ assume_tac))
       \\ qexists_tac ‘j’ \\ gs [])
     \\ rename1 ‘tick_rel x2 y2’ \\ gs []
     \\ Cases_on ‘eval_wh_to (k - 1) x2 = wh_Diverge’ \\ gs []
@@ -2172,19 +2180,18 @@ Proof
       \\ ‘∀j. eval_wh_to (j + k - 1) y1 = eval_wh_to (k - 1) y1’
         by (strip_tac \\ irule eval_wh_inc \\ gs [])
       \\ gs []
-      \\ qpat_assum ‘∀y. tick_rel x1 y ⇒ _’
-           (drule_then (qx_choose_then ‘j’ assume_tac))
+      \\ qpat_x_assum ‘tick_rel x1 _’ assume_tac
+      \\ first_assum (drule_then (qx_choose_then ‘j’ assume_tac))
       \\ ‘eval_wh_to (j + k - 1) y1 ≠ wh_Error’
         by (strip_tac \\ Cases_on ‘eval_wh_to (k - 1) x1’ \\ gs [])
       \\ gs []
-      \\ qpat_assum ‘∀y. tick_rel x2 y ⇒ _’
-           (drule_then (qx_choose_then ‘j2’ assume_tac))
+      \\ qpat_x_assum ‘tick_rel x2 _’ assume_tac
+      \\ first_assum (drule_then (qx_choose_then ‘j2’ assume_tac))
       \\ qexists_tac ‘j2’
       \\ Cases_on ‘eval_wh_to (k - 1) x2’ \\ gs [])
-    \\ qpat_assum ‘∀y. tick_rel x2 y ⇒ _’
-         (drule_then (qx_choose_then ‘j2’ assume_tac))
-    \\ qpat_x_assum ‘∀y. tick_rel x1 y ⇒ _’
-         (drule_then (qx_choose_then ‘j1’ assume_tac))
+    \\ first_assum (drule_then (qx_choose_then ‘j2’ assume_tac))
+    \\ qpat_x_assum ‘tick_rel x1 _’ assume_tac
+    \\ first_x_assum (drule_then (qx_choose_then ‘j1’ assume_tac))
     \\ ‘eval_wh_to (j2 + k - 1) y2 ≠ wh_Diverge’
       by (strip_tac \\ Cases_on ‘eval_wh_to (k - 1) x2’ \\ gs [])
     \\ ‘eval_wh_to (j1 + k - 1) y1 ≠ wh_Diverge’
