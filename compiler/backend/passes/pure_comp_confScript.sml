@@ -7,6 +7,9 @@ Ancestors
 Libs
   intLib
 
+(* mlint brings in regexp_compiler, whose set constant would otherwise
+   clash with the set of a list *)
+val _ = remove_ovl_mapping "set" {Thy = "regexp_compiler", Name = "set"};
 
 Datatype:
   inline_opts = <|
