@@ -598,7 +598,7 @@ Proof
     simp[MAP_MAP_o, combinTheory.o_DEF] >>
     Cases_on `LENGTH xs = 2` >> gvs[perm_wh_def] >>
     gvs[LENGTH_EQ_NUM_compute, DISJ_IMP_THM, FORALL_AND_THM] >>
-    rpt (qpat_x_assum ‘perm_wh _ _ (eval_wh_to _ _) = _’ (assume_tac o GSYM)) >>
+    pop_assum $ assume_tac o GSYM >>
     Cases_on `eval_wh_to (k - 1) h` >> gvs[perm_wh_def] >>
     Cases_on `eval_wh_to (k - 1) h'` >> gvs[perm_wh_def]
     )

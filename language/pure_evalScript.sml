@@ -122,32 +122,6 @@ Termination
   \\ rw [] \\ Cases_on ‘xs’ \\ fs []
 End
 
-(* the automatically derived principle relates the list elements to the
-   induction hypothesis only via ∀x a. MEM x xs ⇒ P (k − 1) a; restate it
-   with the hypothesis ∀a. MEM a xs ⇒ P (k − 1) a *)
-Theorem eval_wh_to_ind[allow_rebind]:
-  ∀P. (∀n s. P n (Var s)) ∧ (∀k s x. P k (Lam s x)) ∧
-      (∀k x y.
-         (∀v v' s body.
-            v = eval_wh_to k x ∧ v ≠ wh_Diverge ∧
-            dest_wh_Closure v = SOME v' ∧ v' = (s,body) ∧ k ≠ 0 ⇒
-            P (k − 1) (bind1 s y body)) ∧ P k x ⇒
-         P k (App x y)) ∧
-      (∀k f y. (k ≠ 0 ⇒ P (k − 1) (subst_funs f y)) ⇒ P k (Letrec f y)) ∧
-      (∀k p xs.
-         (∀a. MEM a xs ∧ k ≠ 0 ⇒ P (k − 1) a) ∧
-         (∀vs s' i t ys.
-            vs = MAP (if k = 0 then K wh_Diverge else eval_wh_to (k − 1)) xs ∧
-            p = Proj s' i ∧ ¬(LENGTH xs ≠ 1) ∧ HD vs = wh_Constructor t ys ∧
-            t = s' ∧ i < LENGTH ys ⇒
-            P (k − 1) ys❲i❳) ⇒
-         P k (Prim p xs)) ⇒
-      ∀v v1. P v v1
-Proof
-  gen_tac >> strip_tac >> ho_match_mp_tac eval_wh_to_ind >> rw[] >>
-  last_x_assum irule >> metis_tac[]
-QED
-
 Definition eval_wh_def:
   eval_wh e =
     case some k. eval_wh_to k e ≠ wh_Diverge of
@@ -202,7 +176,8 @@ Proof
     \\ gvs [LENGTH_EQ_NUM_compute]
     \\ fs [PULL_FORALL]
     \\ full_simp_tac std_ss [SF DNF_ss]
-    \\ rpt (first_x_assum (qspec_then ‘n-1’ assume_tac))
+    \\ last_assum (qspecl_then [‘h’,‘n-1’] assume_tac)
+    \\ last_x_assum (qspecl_then [‘h'’,‘n-1’] assume_tac)
     \\ gvs []
     \\ Cases_on ‘eval_wh_to (n − 1) h = wh_Error’ \\ fs []
     \\ Cases_on ‘eval_wh_to (n − 1) h' = wh_Error’ \\ fs []

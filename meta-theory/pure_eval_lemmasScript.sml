@@ -113,7 +113,11 @@ Proof
       Cases_on `p` >> gvs[] >>
       Cases_on ‘k = 0’ >> gvs[LENGTH_EQ_NUM_compute] >>
       EVERY_CASE_TAC >>
-      gvs[freevars_wh_def, MEM_MAP, PULL_EXISTS, LENGTH_EQ_NUM_compute] >>
+      gvs[freevars_wh_def, MEM_MAP, PULL_EXISTS, LENGTH_EQ_NUM_compute,
+          DISJ_IMP_THM, FORALL_AND_THM]
+      >~ [‘_ < LENGTH _’] >- (
+        first_assum irule >> simp[freevars_wh_def, MEM_MAP, PULL_EXISTS] >>
+        metis_tac[EL_MEM]) >>
       metis_tac[EL_MEM]
       )
 QED
