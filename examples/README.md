@@ -16,14 +16,14 @@ make foo.exe
 Note that executables are placed in the `out` directory.
 
 The first time you run `make`, it will:
- - download a prebuilt `cake.S` (the CakeML compiler);
+ - copy in the CakeML compiler (`cake.S`): either from `$CAKEMLDIR/compiler/bootstrap/compilation/x64/64` if `CAKEMLDIR` is set and it has been built there, or from CakeML's GitHub releases if not;
  - copy in the PureCake compiler (`pure.S`): either from `../compiler/binary` if it has been built, or from our GitHub releases if not.
  - build the compiler executables `pure` and `cake`, and the FFI object `basis_ffi.o`.
 
 Running `make` without arguments produces `factorials.exe`.
 Running `make clean` removes all generated files, including `lib/{pure.S,cake.S}`.
 Running `make check` compiles all `.hs` files.
-Running `make download` will download a prebuilt `pure.S` from our GitHub releases.
+Running `make download_pure` will download a prebuilt `pure.S` from our GitHub releases, and `make download_cake` a prebuilt `cake.S` from CakeML's.
 
 ### Using your own versions of the PureCake/CakeML compilers
 

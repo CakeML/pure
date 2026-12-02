@@ -18,7 +18,7 @@ This [Docker](https://www.docker.com/) image contains a pre-built version of the
 
 ```bash
 git clone https://github.com/cakeml/pure
-cd pure/examples && make download
+cd pure/examples && make download_pure
 ```
 This downloads the latest pre-built version of the PureCake compiler from GitHub.
 You can now compile PureLang programs without building the compiler yourself, as described in [`examples/README.md`](examples/README.md).

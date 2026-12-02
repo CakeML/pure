@@ -41,8 +41,7 @@ download_pure:
 	wget -q https://github.com/cakeml/pure/releases/latest/download/pure.S -P lib
 
 lib/cake.S:
-	@: "$${CAKEMLDIR:?CAKEMLDIR is not set}"; \
-	if [ ! -f "$$CAKEMLDIR/compiler/bootstrap/compilation/x64/64/$(@F)" ]; then \
+	@if [ -z "$$CAKEMLDIR" ] || [ ! -f "$$CAKEMLDIR/compiler/bootstrap/compilation/x64/64/$(@F)" ]; then \
 		$(MAKE) download_cake; \
 	else \
 		cp "$$CAKEMLDIR/compiler/bootstrap/compilation/x64/64/$(@F)" $@; \
@@ -51,7 +50,7 @@ lib/cake.S:
 download_cake:
 	@echo "$(red)Could not find \`cake.S\`. Downloading the latest version from CakeML's GitHub releases.$(reset)"
 	wget -q https://github.com/cakeml/cakeml/releases/latest/download/cake-x64-64.tar.gz
-	@tar -zxf cake-x64-64.tar.gz --directory $(@D) --strip-components 1 cake-x64-64/$(@F)
+	@tar -zxf cake-x64-64.tar.gz --directory lib --strip-components 1 cake-x64-64/cake.S
 	@rm cake-x64-64.tar.gz
 
 clean:
