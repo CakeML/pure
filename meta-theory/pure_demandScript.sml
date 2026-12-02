@@ -98,7 +98,8 @@ Definition ctxt_size_def[allow_rebind]:
   ctxt_size (IsFree s ctxt) = 1 + ctxt_size ctxt ∧
   ctxt_size (Bind s e ctxt) =
     1 + mlstring_size s +  exp_size e + ctxt_size ctxt ∧
-  ctxt_size (RecBind sel ctxt) = 1 + exp1_size sel + ctxt_size ctxt
+  ctxt_size (RecBind sel ctxt) =
+    1 + list_size (pair_size mlstring_size exp_size) sel + ctxt_size ctxt
 End
 
 (* Preliminaries *)
@@ -2620,16 +2621,16 @@ Proof
   \\ irule no_err_eval_wh_IMP_exp_eq
   \\ rw [no_err_eval_wh_def, subst_def, eval_wh_Prim_alt, MAP_MAP_o]
   \\ qabbrev_tac ‘l2 = LUPDATE (Seq p (EL n l)) n l’
-  >- (qsuff_tac ‘EXISTS error_Atom (MAP (eval_wh o (λa. subst f a)) l2)’
+  >- (qsuff_tac ‘EXISTS error_Atom (MAP (eval_wh o (subst f)) l2)’
       >- rw [get_atoms_def]
       \\ fs [EXISTS_MEM]
       \\ qexists_tac ‘eval_wh (subst f (EL n l2))’
       \\ unabbrev_all_tac
       \\ rw [LUPDATE_MAP, MEM_LUPDATE, EL_LUPDATE]
       \\ fs [subst_def, eval_wh_Seq])
-  >- (Cases_on ‘EXISTS error_Atom (MAP (eval_wh o (λa. subst f a)) l2)’
+  >- (Cases_on ‘EXISTS error_Atom (MAP (eval_wh o (subst f)) l2)’
       >- rw [get_atoms_def]
-      \\ qsuff_tac ‘MEM wh_Diverge (MAP (eval_wh ∘ (λa. subst f a)) l2)’
+      \\ qsuff_tac ‘MEM wh_Diverge (MAP (eval_wh ∘ (subst f)) l2)’
       >- rw [get_atoms_def]
       \\ unabbrev_all_tac
       \\ rw [LUPDATE_MAP, MEM_LUPDATE, subst_def, eval_wh_Seq])
@@ -2654,7 +2655,7 @@ Proof
             \\ fs [EL_MEM])
       \\ rw [get_atoms_def, EXISTS_MAP])
   \\ fs []
-  \\ ‘¬ EXISTS error_Atom (MAP (eval_wh o (λa. subst f a)) l)’
+  \\ ‘¬ EXISTS error_Atom (MAP (eval_wh o (subst f)) l)’
     by (rw []
         \\ fs [EVERY_MEM]
         \\ rw []
@@ -2675,7 +2676,7 @@ Proof
         \\ first_x_assum irule
         \\ first_assum $ irule_at Any
         \\ fs [EL_MAP, EL_LUPDATE])
-  >- (‘MEM wh_Diverge (MAP (eval_wh o (λa. subst f a)) l)’
+  >- (‘MEM wh_Diverge (MAP (eval_wh o (subst f)) l)’
         by (fs [MEM_EL]
             \\ first_assum $ irule_at Any
             \\ pop_assum kall_tac
@@ -2685,7 +2686,7 @@ Proof
                 \\ metis_tac [])
             \\ gvs [LENGTH_LUPDATE, EL_MAP, EL_LUPDATE, eval_wh_Seq, subst_def])
       \\ rw [get_atoms_def])
-  >- (qsuff_tac ‘MAP (eval_wh o (λa. subst f a)) (LUPDATE (Seq p (EL n l)) n l) = MAP (eval_wh o (λa. subst f a)) l’
+  >- (qsuff_tac ‘MAP (eval_wh o (subst f)) (LUPDATE (Seq p (EL n l)) n l) = MAP (eval_wh o (subst f)) l’
       >- (rw [get_atoms_def]
           \\ fs [])
       \\ pop_assum kall_tac
