@@ -916,7 +916,7 @@ Proof
   >~ [‘AtomOp a’] >-
    (fs [eval_wh_to_def]
     \\ Cases_on ‘get_atoms (MAP (if k = 0 then K wh_Diverge else
-                                   (λa. eval_wh_to (k − 1) a)) xs)’ \\ fs []
+                                   (eval_wh_to (k − 1))) xs)’ \\ fs []
     \\ Cases_on ‘x’ \\ fs []
     \\ rename [‘eval_op a atoms’]
     \\ qsuff_tac ‘get_atoms (MAP eval_wh ys) = SOME (SOME atoms)’
@@ -1283,7 +1283,7 @@ Proof
   >~ [‘AtomOp a’] >-
    (fs [eval_wh_to_def]
     \\ Cases_on ‘get_atoms (MAP (if k = 0 then K wh_Diverge else
-                                   (λa. eval_wh_to (k − 1) a)) xs)’ \\ fs []
+                                   (eval_wh_to (k − 1))) xs)’ \\ fs []
     \\ Cases_on ‘x’ \\ fs []
     \\ rename [‘eval_op a atoms’]
     \\ qsuff_tac ‘get_atoms (MAP eval_wh xs') = SOME (SOME atoms)’
