@@ -124,7 +124,7 @@ Theorem subst1_def:
   subst1 n v (Value w) = Value w ∧
   subst1 n v (MkTick x) = MkTick (subst1 n v x)
 Proof
-  rw [subst_def, COND_RAND, subst_empty, ELIM_UNCURRY]
+  rw [subst_def, COND_RAND, subst_empty, ELIM_UNCURRY, SF ETA_ss]
 QED
 
 Definition subst_funs_def:

@@ -788,7 +788,7 @@ Proof
   Q.REFINE_EXISTS_TAC ‘SUC _’ >> rw[] >>
   pop_assum mp_tac >> Induct_on ‘vl’ >> rw[] >>
   res_tac >>
-  rename1 ‘MAP (λa. v_take m a)’ >>
+  rename1 ‘MAP (v_take m)’ >>
   qexists_tac ‘MAX n m’ >>
   rw[MAX_DEF,NOT_LESS]
   >- (imp_res_tac LESS_ADD >> gvs[v_take_add]) >>

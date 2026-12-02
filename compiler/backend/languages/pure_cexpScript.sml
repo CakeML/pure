@@ -30,8 +30,7 @@ Theorem cepat_ind_alt:
     ∀p. P p
 Proof
   gen_tac >> strip_tac >>
-  ‘(∀p. P p) ∧ (∀ps p. MEM p ps ⇒ P p)’ suffices_by simp[] >>
-  Induct >> simp[DISJ_IMP_THM, FORALL_AND_THM]
+  Induct >> simp[]
 QED
 
 Definition cepat_vars_def[simp]:
@@ -89,19 +88,10 @@ QED
 
 Theorem better_cexp_induction =
         TypeBase.induction_of “:α cexp”
-          |> Q.SPECL [‘P’,‘λd. ∀x e. d = SOME (x,e) ⇒ P e’,
-                      ‘λrows. ∀c arg e. MEM (c,arg,e) rows ⇒ P e’,
-                      ‘λ(nm,e). P e’,‘λ(c,arg,e). P e’,‘λ(nm,e). P e’,
-                      ‘λlbs. ∀pat e. MEM (pat, e) lbs ⇒ P e’,
-                      ‘λlbs. ∀pat e. MEM (pat, e) lbs ⇒ P e’,
-                      ‘λ(s,e). P e’,
-                      ‘λ(p,e). P e’,
-                      ‘λes. ∀e. MEM e es ⇒ P e’
-                     ]
-          |> CONV_RULE (LAND_CONV (SCONV [DISJ_IMP_THM, FORALL_AND_THM,
-                                          pairTheory.FORALL_PROD,
-                                          DECIDE “(p ∧ q ⇒ q) ⇔ T”]))
-          |> UNDISCH |> CONJUNCTS |> hd |> DISCH_ALL
+          |> Q.SPEC ‘P’
+          |> SRULE [pairTheory.FORALL_PROD, pairTheory.setSND_thm,
+                    pred_setTheory.IN_ABS, bnfPrelimsTheory.IN_optSET,
+                    PULL_EXISTS]
 
 val _ = TypeBase.update_induction better_cexp_induction
 

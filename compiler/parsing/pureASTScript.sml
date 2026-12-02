@@ -52,17 +52,9 @@ End
 
 Theorem better_expAST_induction =
         TypeBase.induction_of “:expAST”
-          |> Q.SPECL [‘eP’, ‘dP’, ‘doP’,
-                      ‘λpes. ∀p e. MEM (p,e) pes ⇒ eP e’,
-                      ‘λpe. eP (SND pe)’,
-                      ‘λdds. ∀ds. MEM ds dds ⇒ doP ds’,
-                      ‘λes. ∀e. MEM e es ⇒ eP e’,
-                      ‘λds. ∀d. MEM d ds ⇒ dP d’]
-          |> SRULE [DISJ_IMP_THM, FORALL_AND_THM, pairTheory.FORALL_PROD,
-                    DECIDE “p ∧ q ⇒ q ⇔ T”]
-          |> UNDISCH
-          |> SRULE [Cong (DECIDE “p = p' ∧ (p' ⇒ q = q') ⇒ (p ∧ q ⇔ p' ∧ q')”)]
-          |> DISCH_ALL
+          |> Q.SPECL [‘eP’, ‘dP’, ‘doP’]
+          |> SRULE [pairTheory.FORALL_PROD, pairTheory.setSND_thm,
+                    pred_setTheory.IN_ABS]
           |> Q.GENL [‘eP’, ‘dP’, ‘doP’]
 
 Overload pNIL = “expCon «[]» []”

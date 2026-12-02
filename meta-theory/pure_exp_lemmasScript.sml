@@ -310,7 +310,7 @@ Proof
   >- (
     gvs[FRANGE_FLOOKUP, PULL_EXISTS] >>
     reverse (rw[bind_def]) >> gvs[] >- res_tac >>
-    fs[subst_def] >> res_tac
+    fs[subst_def, SF ETA_ss] >> res_tac
     )
   >- (drule bind_App >> fs[])
   >- (drule bind_Lam >> fs[])
@@ -334,7 +334,7 @@ Theorem subst1_def:
     (if MEM n (MAP FST f) then Letrec f x else
       Letrec (MAP (λ(g,z). (g, subst1 n v z )) f) (subst1 n v x)))
 Proof
-  rw[subst_def, FLOOKUP_UPDATE, FDIFF_def, subst_FEMPTY] >> gvs[]
+  rw[subst_def, FLOOKUP_UPDATE, FDIFF_def, subst_FEMPTY, SF ETA_ss] >> gvs[]
   >- (
     MK_COMB_TAC >> fs[] >> AP_TERM_TAC >>
     irule DOMSUB_NOT_IN_DOM >> gvs[]
