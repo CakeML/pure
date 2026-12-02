@@ -317,7 +317,7 @@ Theorem type_ok:
   (∀tds t n. type_ok tds n (M t) ⇔ type_ok tds n t)
 Proof
   rw[type_ok_def, type_wf_def, freetyvars_ok_def] >>
-  gvs[EVERY_CONJ] >> eq_tac >> gvs[]
+  gvs[EVERY_CONJ, SF ETA_ss] >> eq_tac >> gvs[]
 QED
 
 Theorem freetyvars_ok_Functions:
