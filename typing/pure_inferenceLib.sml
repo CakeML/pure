@@ -80,14 +80,18 @@ in
       (``pure_oc``, 3, pure_oc_conv eval)
     ]
 
-    val compset = computeLib.add_thms funs compset
+    (* the conversions evaluate with the finished compset, which
+       contains the conversions themselves: tie the knot via a ref *)
+    val cs = ref (computeLib.add_thms funs compset)
+    fun eval tm = computeLib.CBV_CONV (!cs) tm
     val compset =
       List.foldl
         (fn (conv, cs) => computeLib.add_conv conv cs)
-        compset
-        (convs (computeLib.CBV_CONV compset))
+        (!cs)
+        (convs eval)
     val compset =
       computeLib.extend_compset [computeLib.Tys [``:utype``]] compset
+    val _ = cs := compset
 
     in
       compset
