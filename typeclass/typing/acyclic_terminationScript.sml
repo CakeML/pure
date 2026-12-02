@@ -77,7 +77,7 @@ Proof
   >- metis_tac[] >>
   simp[MAX_LIST_MAX_SET_set,LIST_TO_SET_MAP] >>
   DEP_REWRITE_TAC[SET_TO_LIST_INV] >>
-  gvs[domain_def,IN_DEF] >>
+  gvs[domain_def,IN_DEF,SF ETA_ss] >>
   drule_then irule SUBSET_FINITE >>
   rev_drule_at_then Any irule SUBSET_TRANS >>
   rw[SUBSET_DEF,IN_DEF] >>
