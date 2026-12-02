@@ -447,7 +447,7 @@ val _ = temp_add_user_printer(
                 end handle HOL_ERR _ => raise term_pp_types.UserPP_Failed))
 
 
-val _ = set_trace "pp_avoids_symbol_merges" 0
+val _ = HOLFlags.set_trace "PP.avoid_symbol_merges" 0
 
 
 fun filetake' fname nopt =

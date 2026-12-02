@@ -7,7 +7,7 @@ local
        combinLib finite_mapLib pred_setLib
   open pure_unificationTheory pure_inferenceTheory pure_printTheory pure_printLib
 
-  val pure_wfs_FEMPTY = Q.prove(`pure_wfs FEMPTY`, rw[pure_wfs_def]);
+  val pure_wfs_FEMPTY = pure_unificationTheory.pure_wfs_FEMPTY;
 
   val funs = [pure_walk, pure_ext_s_check, pure_unifyl_def];
 
