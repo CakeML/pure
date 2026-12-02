@@ -11,6 +11,9 @@ Libs
 
 val _ = translation_extends "pure_inferProg";
 
+(* MEM is x IN set l in HOL master; translate it as MEMBER *)
+val _ = use_mem_intro := true;
+
 val _ = (max_print_depth := 1000);
 
 (*-----------------------------------------------------------------------*
