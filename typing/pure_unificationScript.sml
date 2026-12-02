@@ -1053,7 +1053,8 @@ Theorem pure_apply_subst_wf:
   (∀ts s. decode_utypes $
             subst_APPLY (encode_itype o_f s) (encode_itypes ts) ≠ NONE)
 Proof
-  Induct >> rw[encode_itype_def, decode_utype_def, FLOOKUP_o_f] >>
+  ho_match_mp_tac encode_itype_ind >>
+  rw[encode_itype_def, decode_utype_def, FLOOKUP_o_f] >>
   CASE_TAC >> simp[decode_encode, decode_utype_def]
 QED
 
