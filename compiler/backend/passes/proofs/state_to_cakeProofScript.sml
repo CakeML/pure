@@ -70,11 +70,11 @@ QED
 (******************** Itree semantics functions/lemmas ********************)
 
 Definition get_ffi_array_def[simp]:
-  get_ffi_array (Estep (cenv, cst, ev, ck)) = (
+  get_ffi_array (Estep (cenv, (cst, po), ev, ck)) = (
     case store_lookup 0 cst of
     | SOME (W8array ws) => SOME ws
     | _ => NONE) ∧
-  get_ffi_array (Effi s conf ws n cenv cst ck) = SOME ws ∧
+  get_ffi_array (Effi s conf ws n cenv cpo ck) = SOME ws ∧
   get_ffi_array _ = NONE
 End
 
@@ -122,38 +122,42 @@ QED
 
 Theorem cstep_n_to_dstep_n:
   ∀n env dst eve k benv locs p dk cres.
-    cstep_n n (Estep (env,dst.refs,eve,k)) = cres ∧ cres ≠ Edone ⇒
+    cstep_n n (Estep (env,(dst.refs,dst.ptr_eq_oracle),eve,k)) = cres ∧
+    cres ≠ Edone ⇒
     step_n benv n (Dstep dst (ExpVal env eve k locs p) dk) =
       case cres of
-      | Estep (env',refs',eve',k') =>
-        Dstep (dst with <| refs := refs' |>)
+      | Estep (env',(refs',po'),eve',k') =>
+        Dstep (dst with <| refs := refs'; ptr_eq_oracle := po' |>)
           (ExpVal env' eve' k' locs p) dk
       | Etype_error => Dtype_error
-      | Effi ch ws1 ws2 n env' refs' k' =>
-        Dffi (dst with <| refs := refs' |>)
+      | Effi ch ws1 ws2 n env' (refs',po') k' =>
+        Dffi (dst with <| refs := refs'; ptr_eq_oracle := po' |>)
           (ch,ws1,ws2,n,env',k') locs p dk
 Proof
   Induct >> rw[]
   >- simp[itree_semanticsTheory.step_n_def, dstate_component_equality] >>
   gvs[cstep_n_alt] >>
-  `cstep_n n (Estep (env,dst.refs,eve,k)) ≠ Edone` by gvs[AllCaseEqs()] >>
+  `cstep_n n (Estep (env,(dst.refs,dst.ptr_eq_oracle),eve,k)) ≠ Edone`
+    by gvs[AllCaseEqs()] >>
   last_x_assum drule >>
   disch_then $ qspecl_then [`benv`,`locs`,`p`,`dk`] assume_tac >> gvs[] >>
   simp[itree_semanticsPropsTheory.step_n_alt_def] >>
-  Cases_on `cstep_n n (Estep (env,dst.refs,eve,k))` >> gvs[] >>
+  Cases_on `cstep_n n (Estep (env,(dst.refs,dst.ptr_eq_oracle),eve,k))` >> gvs[]
+  >~ [`Effi _ _ _ _ _ rp _`] >- (Cases_on `rp` >> gvs[]) >>
   rename1 `estep st` >> PairCases_on `st` >> gvs[] >> gvs[estep_to_Edone] >>
-  Cases_on `st2` >> gvs[] >> Cases_on `st3` >> gvs[] >> simp[dstep_def] >>
+  Cases_on `st3` >> gvs[] >> Cases_on `st4` >> gvs[] >> simp[dstep_def] >>
   TOP_CASE_TAC >> gvs[estep_to_Edone] >> irule_at Any EQ_REFL
 QED
 
 Theorem dstep_ExpVal_Exp[local]:
   dstep benv st (ExpVal env (Exp e) k locs p) dk =
-  case estep (env,st.refs,Exp e,k) of
-  | Estep (env',refs',ev',ec') =>
-      dreturn (st with <| refs := refs' |>)
+  case estep (env,(st.refs,st.ptr_eq_oracle),Exp e,k) of
+  | Estep (env',(refs',po'),ev',ec') =>
+      dreturn (st with <| refs := refs'; ptr_eq_oracle := po' |>)
         dk (ExpVal env' ev' ec' locs p)
-  | Effi s ws1 ws2 n env'' refs'' ec'' =>
-      Dffi (st with refs := refs'') (s,ws1,ws2,n,env'',ec'') locs p dk
+  | Effi s ws1 ws2 n env'' (refs'',po'') ec'' =>
+      Dffi (st with <| refs := refs''; ptr_eq_oracle := po'' |>)
+        (s,ws1,ws2,n,env'',ec'') locs p dk
   | Edone => Ddone
   | Etype_error => Dtype_error
 Proof
@@ -343,11 +347,11 @@ End
 Definition prim_types_ok_def:
   prim_types_ok senv ⇔
     (* booleans *)
-      ALOOKUP senv «True» = SOME (TypeStamp «True» bool_type_num, 0n) ∧
-      ALOOKUP senv «False» = SOME (TypeStamp «False» bool_type_num, 0n) ∧
+      ALOOKUP senv «True» = SOME (TypeStamp «True» bool_type_num 1, 0n) ∧
+      ALOOKUP senv «False» = SOME (TypeStamp «False» bool_type_num 0, 0n) ∧
     (* lists *)
-      ALOOKUP senv «::» = SOME (TypeStamp «::» list_type_num, 2n) ∧
-      ALOOKUP senv «[]» = SOME (TypeStamp «[]» list_type_num, 0n) ∧
+      ALOOKUP senv «::» = SOME (TypeStamp «::» list_type_num 1, 2n) ∧
+      ALOOKUP senv «[]» = SOME (TypeStamp «[]» list_type_num 0, 0n) ∧
     (* subscript exception *)
       ALOOKUP senv «Subscript» = SOME (subscript_stamp, 0n)
 End
@@ -374,7 +378,7 @@ Definition cnenv_rel_def:
     ∀cn tyid ar. ALOOKUP senv cn = SOME (tyid,ar) ⇒
       cn ≠ «» ∧ (* no tuples *)
       nsLookup cenv (Short cn) = SOME (ar,tyid) ∧ (* matching type/arity *)
-      (∀cn' id. tyid = TypeStamp cn' id ⇒ cn' = cn) (* type stamp matches cn *)
+      (∀cn' id pos. tyid = TypeStamp cn' id pos ⇒ cn' = cn) (* type stamp matches cn *)
 End
 
 Definition char_list_v_def:
@@ -393,12 +397,12 @@ Definition env_ok_def:
     nsLookup env.v (Short «ffi_array») = SOME (semanticPrimitives$Loc T 0) ∧
     (∃env'.
       nsLookup env.v (Short «strle») = SOME $ strle_v env' ∧
-      nsLookup env'.c (Short «True») = SOME (0n, TypeStamp «True» bool_type_num) ∧
-      nsLookup env'.c (Short «False») = SOME (0n, TypeStamp «False» bool_type_num)) ∧
+      nsLookup env'.c (Short «True») = SOME (0n, TypeStamp «True» bool_type_num 1) ∧
+      nsLookup env'.c (Short «False») = SOME (0n, TypeStamp «False» bool_type_num 0)) ∧
     (∃env'.
       nsLookup env.v (Short «char_list») = SOME $ char_list_v env' ∧
-      nsLookup env'.c (Short «[]») = SOME (0n, TypeStamp «[]» list_type_num) ∧
-      nsLookup env'.c (Short «::») = SOME (2n, TypeStamp «::» list_type_num))
+      nsLookup env'.c (Short «[]») = SOME (0n, TypeStamp «[]» list_type_num 0) ∧
+      nsLookup env'.c (Short «::») = SOME (2n, TypeStamp «::» list_type_num 1))
 End
 
 Inductive v_rel:
@@ -633,23 +637,23 @@ QED
 Inductive step_rel:
   (compile_rel cnenv se ce ∧ cont_rel cnenv sst sk ck ∧
    env_rel cnenv sst senv cenv ∧ state_rel cnenv sst cst ∧ env_ok cenv
-    ⇒ step_rel (Exp senv se, SOME sst, sk) (Estep (cenv, cst, Exp ce, ck))) ∧
+    ⇒ step_rel (Exp senv se, SOME sst, sk) (Estep (cenv, (cst, po), Exp ce, ck))) ∧
 
   (v_rel cnenv sst sv cv ∧ cont_rel cnenv sst sk ck ∧ state_rel cnenv sst cst
-    ⇒ step_rel (Val sv, SOME sst, sk) (Estep (cenv, cst, Val cv, ck))) ∧
+    ⇒ step_rel (Val sv, SOME sst, sk) (Estep (cenv, (cst, po), Val cv, ck))) ∧
 
   (v_rel cnenv sst sv cv ∧ cont_rel cnenv sst sk ck ∧ state_rel cnenv sst cst
-    ⇒ step_rel (Exn sv, SOME sst, sk) (Estep (cenv, cst, Exn cv, ck))) ∧
+    ⇒ step_rel (Exn sv, SOME sst, sk) (Estep (cenv, (cst, po), Exn cv, ck))) ∧
 
   (cont_rel cnenv sst sk ck ∧ state_rel cnenv sst cst ∧ env_ok cenv ∧
    ws1 = MAP (λc. n2w $ ORD c) (explode conf) ∧
    store_lookup 0 cst = SOME $ W8array ws2 ∧ s ≠ «»
     ⇒ step_rel (Action s conf, SOME sst, sk)
-               (Effi (ExtCall s) ws1 ws2 0 cenv' cst ((Clet NONE ffi, cenv) :: ck)))
+               (Effi (ExtCall s) ws1 ws2 0 cenv' (cst, po) ((Clet NONE ffi, cenv) :: ck)))
 End
 
 Inductive dstep_rel:
-  (step_rel (seve, SOME sst, sk) (Estep (cenv,dst.refs,ceve,ck)) ∧
+  (step_rel (seve, SOME sst, sk) (Estep (cenv,(dst.refs,dst.ptr_eq_oracle),ceve,ck)) ∧
    ¬is_halt (seve, SOME sst, sk)
     ⇒ dstep_rel (seve, SOME sst, sk)
         (Dstep dst (ExpVal cenv ceve ck locs (Pvar «prog»)) [CdlocalG lenv genv (final_gc flag)])) ∧
@@ -660,7 +664,8 @@ Inductive dstep_rel:
     dstep_rel (Exn sv, SOME sst, []) (Draise cv)) ∧
 
   (step_rel (Action ch conf, SOME sst, sk)
-             (Effi (ExtCall ch) ws1 ws2 0 cenv' dst.refs ck)
+             (Effi (ExtCall ch) ws1 ws2 0 cenv'
+                    (dst.refs,dst.ptr_eq_oracle) ck)
     ⇒ dstep_rel (Action ch conf, SOME sst, sk)
                 (Dffi dst (ExtCall ch,ws1,ws2,0,cenv',ck)
                  locs (Pvar «prog») [CdlocalG lenv genv (final_gc flag)]))
@@ -739,7 +744,7 @@ Theorem capplication_thm:
     else if op = ThunkOp ForceThunk then
       (case vs of
          [Loc b n] => (
-            case dest_thunk [Loc b n] s of
+            case dest_thunk [Loc b n] (FST s) of
             | BadRef => Etype_error
             | NotThunk => Etype_error
             | IsThunk Evaluated v => return env s v c
@@ -747,25 +752,33 @@ Theorem capplication_thm:
                 return env s f
                   ((Capp Opapp [Conv NONE []] [], env)::(Cforce n, env)::c))
         | _ => Etype_error)
+    else if op = PtrEq then
+      (case vs of
+         [v1; v2] =>
+           (case do_eq v1 v2 of
+            | Eq_type_error => Etype_error
+            | Eq_val b =>
+                return env (FST s, (0 =+ shift_seq 1 (SND s 0)) (SND s))
+                  (Boolv (b ∧ SND s 0 0)) c)
+       | _ => Etype_error)
     else case get_ffi_ch op of
     | SOME n => (
       case get_ffi_args vs of
       | SOME (conf, lnum) => (
-          case store_lookup lnum s of
+          case store_lookup lnum (FST s) of
             SOME (W8array ws) =>
               if n = «» then Estep (env, s, Val $ Conv NONE [], c)
               else Effi (ExtCall n) (MAP (λc. n2w $ ORD c) (explode conf)) ws lnum env s c
           | _ => Etype_error)
       | NONE => Etype_error)
     | NONE => (
-      case do_app s op vs of
+      case do_app (FST s) op vs of
       | NONE => Etype_error
-      | SOME (v1,Rval v') => return env v1 v' c
-      | SOME (v1,Rraise v) => Estep (env,v1,Exn v,c))
+      | SOME (v1,Rval v') => return env (v1, SND s) v' c
+      | SOME (v1,Rraise v) => Estep (env,(v1,SND s),Exn v,c))
 Proof
   rw[application_thm] >> gvs[]
-  >- gvs[AllCaseEqs()]
-  >- rpt (TOP_CASE_TAC >> gvs[]) >>
+  >- rpt (TOP_CASE_TAC >> gvs[get_ffi_args_def]) >>
   Cases_on ‘op’ >> gvs[]
 QED
 
@@ -775,7 +788,6 @@ val ccontinue_def     = itree_semanticsTheory.continue_def;
 val cexn_continue_def = itree_semanticsTheory.exn_continue_def;
 val cstep_ss          = simpLib.named_rewrites "cstep_ss" [
                          creturn_def, cpush_def, ccontinue_def, cexn_continue_def,
-                         astTheory.getOpClass_def,
                          capplication_thm, estep_def, cstep_n_def];
 val cstep             = SF cstep_ss;
 
@@ -851,18 +863,18 @@ QED
 Theorem cstep_list_to_exp:
   ∀ces cnenv cenv cst ck. cnenv_rel cnenv cenv.c ⇒
     ∃n. cstep_n n (Estep (cenv,cst,Exp (list_to_exp ces), ck)) =
-          Estep (cenv,cst,Val (Conv (SOME (TypeStamp «[]» 1)) []),
+          Estep (cenv,cst,Val (Conv (SOME (TypeStamp «[]» 1 0)) []),
                  list_to_cont cenv (REVERSE ces) ++ ck)
 Proof
   Induct >> rw[] >> gvs[env_ok_def] >> simp[list_to_exp_def, list_to_cont_def]
   >- (
     qrefine `SUC n` >> simp[cstep, do_con_check_def, build_conv_def] >>
-    `nsLookup cenv.c (Short «[]») = SOME (0, TypeStamp «[]» 1)` by
+    `nsLookup cenv.c (Short «[]») = SOME (0, TypeStamp «[]» 1 0)` by
       gvs[cnenv_rel_def, prim_types_ok_def, list_type_num_def] >>
     simp[] >> qexists0 >> simp[]
     ) >>
   qrefine `SUC n` >> simp[cstep, do_con_check_def, build_conv_def] >>
-  `nsLookup cenv.c (Short «::») = SOME (2, TypeStamp «::» 1)` by
+  `nsLookup cenv.c (Short «::») = SOME (2, TypeStamp «::» 1 1)` by
     gvs[cnenv_rel_def, prim_types_ok_def, list_type_num_def] >>
   simp[] >>
   last_x_assum $ drule_all_then assume_tac >>
@@ -1223,14 +1235,14 @@ QED
 
 Theorem cnenv_rel_list_type:
   cnenv_rel cnenv cenv.c ⇒
-    nsLookup cenv.c (Short «[]») = SOME (0,TypeStamp «[]» 1) ∧
-    nsLookup cenv.c (Short «::») = SOME (2,TypeStamp «::» 1) ∧
+    nsLookup cenv.c (Short «[]») = SOME (0,TypeStamp «[]» 1 0) ∧
+    nsLookup cenv.c (Short «::») = SOME (2,TypeStamp «::» 1 1) ∧
     do_con_check cenv.c (SOME (Short «[]»)) 0 ∧
     do_con_check cenv.c (SOME (Short «::»)) 2 ∧
     build_conv cenv.c (SOME (Short «[]»)) [] =
-      SOME (Conv (SOME (TypeStamp «[]» 1)) []) ∧
+      SOME (Conv (SOME (TypeStamp «[]» 1 0)) []) ∧
     ∀a b. build_conv cenv.c (SOME (Short «::»)) [a;b] =
-            SOME (Conv (SOME (TypeStamp «::» 1)) [a;b])
+            SOME (Conv (SOME (TypeStamp «::» 1 1)) [a;b])
 Proof
   rw[cnenv_rel_def, prim_types_ok_def] >>
   rw[do_con_check_def, build_conv_def] >> gvs[list_type_num_def] >>
@@ -1603,8 +1615,8 @@ val strle_step_tac =
 Theorem strle_lemma:
   ∀n s1 s2 len1 len2 env env' st c.
     nsLookup env.v (Short «strle») = SOME $ strle_v env' ∧
-    nsLookup env'.c (Short «True») = SOME (0n, TypeStamp «True» bool_type_num) ∧
-    nsLookup env'.c (Short «False») = SOME (0n, TypeStamp «False» bool_type_num) ∧
+    nsLookup env'.c (Short «True») = SOME (0n, TypeStamp «True» bool_type_num 1) ∧
+    nsLookup env'.c (Short «False») = SOME (0n, TypeStamp «False» bool_type_num 0) ∧
     len1 = strlen s1 ∧ len2 = strlen s2
   ⇒ ∃k env'. cstep_n k (Estep (env,st,Exp (var «strle»),
         (Capp Opapp [Litv (IntLit &n)] [], env)::
@@ -1667,8 +1679,8 @@ QED
 Theorem strle:
   ∀s1 s2 env env' st c.
     nsLookup env.v (Short «strle») = SOME $ strle_v env' ∧
-    nsLookup env'.c (Short «True») = SOME (0n, TypeStamp «True» bool_type_num) ∧
-    nsLookup env'.c (Short «False») = SOME (0n, TypeStamp «False» bool_type_num)
+    nsLookup env'.c (Short «True») = SOME (0n, TypeStamp «True» bool_type_num 1) ∧
+    nsLookup env'.c (Short «False») = SOME (0n, TypeStamp «False» bool_type_num 0)
   ⇒ ∃k env'. cstep_n k (Estep (env,st,Exp (var «strle»),
         (Capp Opapp [Litv (IntLit 0)] [], env)::
         (Capp Opapp [Litv (StrLit s1)] [], env)::
@@ -1684,8 +1696,8 @@ QED
 Theorem char_list:
   ∀l env env' st c.
     nsLookup env.v (Short «char_list») = SOME $ char_list_v env' ∧
-    nsLookup env'.c (Short «[]») = SOME (0n, TypeStamp «[]» list_type_num) ∧
-    nsLookup env'.c (Short «::») = SOME (2n, TypeStamp «::» list_type_num)
+    nsLookup env'.c (Short «[]») = SOME (0n, TypeStamp «[]» list_type_num 0) ∧
+    nsLookup env'.c (Short «::») = SOME (2n, TypeStamp «::» list_type_num 1)
   ⇒ ∃k env'. cstep_n k (Estep (env,st,Exp (var «char_list»),
         (Capp Opapp [list_to_v (MAP (Litv o IntLit) l)] [], env)::c)) =
       Estep (env',st,
@@ -1819,7 +1831,7 @@ Proof
         qexists0 >> simp[step_rel_cases, SF SFY_ss]
         ) >>
       gvs[SWAP_REVERSE_SYM, LIST_REL_SPLIT1, REVERSE_APPEND] >>
-      qspecl_then [`ys1 ++ [y]`,`cnenv`,`cenv`,`cst`,`(Capp Strcat [] [],cenv)::ck`]
+      qspecl_then [`ys1 ++ [y]`,`cnenv`,`cenv`,`(cst,po)`,`(Capp Strcat [] [],cenv)::ck`]
         assume_tac cstep_list_to_exp >> gvs[] >>
       qrefine `m + n` >> simp[cstep_n_add, REVERSE_APPEND] >>
       qrefine `SUC m` >> simp[cstep, list_to_cont_def] >>
@@ -1838,7 +1850,7 @@ Proof
         drule $ cj 3 env_ok_imps >> strip_tac >> gvs[] >>
         drule_all char_list >>
         disch_then $ qspecl_then
-          [`[]`,`cst`,`(Capp Implode [] [], cenv)::ck`] assume_tac >> gvs[] >>
+          [`[]`,`(cst,po)`,`(Capp Implode [] [], cenv)::ck`] assume_tac >> gvs[] >>
         qrefine `n + k` >> simp[cstep_n_add] >> gvs[list_to_v_def, list_type_num_def] >>
         ntac 1 (qrefine `SUC n` >> simp[cstep]) >>
         simp[do_app_def, v_to_char_list_def, list_type_num_def] >>
@@ -1847,7 +1859,7 @@ Proof
       gvs[SWAP_REVERSE_SYM, LIST_REL_SPLIT1, REVERSE_APPEND] >>
         ntac 1 (qrefine `SUC n` >> simp[cstep]) >>
         qmatch_goalsub_abbrev_tac `Estep (_,_,_,ck')` >>
-      qspecl_then [`ys1 ++ [y]`,`cnenv`,`cenv`,`cst`,`ck'`]
+      qspecl_then [`ys1 ++ [y]`,`cnenv`,`cenv`,`(cst,po)`,`ck'`]
         assume_tac cstep_list_to_exp >> gvs[] >>
       qrefine `m + n` >> simp[cstep_n_add, REVERSE_APPEND] >>
       qrefine `SUC m` >> simp[cstep, list_to_cont_def] >> unabbrev_all_tac >>
@@ -1882,7 +1894,7 @@ Proof
       impl_keep_tac >- gvs[env_rel_def] >> strip_tac >> gvs[] >>
       qrefine `SUC n` >> simp[cstep] >>
       drule step1_rel_Case_match >> rpt $ disch_then $ drule_at Any >>
-      disch_then $ qspecl_then [`cvs`,`cst`,`ck`,`[]`] mp_tac >>
+      disch_then $ qspecl_then [`cvs`,`(cst,po)`,`ck`,`[]`] mp_tac >>
       imp_res_tac LIST_REL_LENGTH >> gvs[] >> strip_tac >> gvs[] >>
       qexists `n` >> simp[step_rel_cases] >> rpt $ goal_assum $ drule_at Any >>
       irule_at Any env_rel_pmatch >> irule_at Any env_ok_pmatch >> simp[]
@@ -1916,7 +1928,7 @@ Proof
         impl_keep_tac >- gvs[env_rel_def] >> strip_tac >> gvs[] >>
         qrefine `SUC n` >> simp[cstep] >>
         drule step1_rel_Case_match >> rpt $ disch_then $ drule_at Any >>
-        disch_then $ qspecl_then [`cvs`,`cst`,`ck`,`[Pany,cuse]`] mp_tac >>
+        disch_then $ qspecl_then [`cvs`,`(cst,po)`,`ck`,`[Pany,cuse]`] mp_tac >>
         imp_res_tac LIST_REL_LENGTH >> gvs[] >> strip_tac >> gvs[] >>
         qexists `n` >> simp[step_rel_cases] >> rpt $ goal_assum $ drule_at Any >>
         irule_at Any env_rel_pmatch >> irule_at Any env_ok_pmatch >> simp[]
@@ -1939,7 +1951,7 @@ Proof
         impl_keep_tac >- gvs[env_rel_def] >> strip_tac >> gvs[] >>
         qrefine `SUC n` >> simp[cstep] >>
         drule step1_rel_Case_underscore >> rpt $ disch_then $ drule_at Any >>
-        disch_then $ qspecl_then [`cvs`,`cuse`,`cst`,`ck`] mp_tac >>
+        disch_then $ qspecl_then [`cvs`,`cuse`,`(cst,po)`,`ck`] mp_tac >>
         imp_res_tac LIST_REL_LENGTH >> gvs[] >> strip_tac >> gvs[] >>
         qexists `n` >> simp[step_rel_cases] >> rpt $ goal_assum $ drule_at Any
         )
@@ -2311,7 +2323,7 @@ Proof
         )
       >- ( (* out of bounds *)
         qmatch_goalsub_abbrev_tac `cstep_n _ foo` >>
-        `foo = Estep (cenv',cst,Exn sub_exn_v,ck')` by (
+        `foo = Estep (cenv',(cst,po),Exn sub_exn_v,ck')` by (
           unabbrev_all_tac >> simp[AllCaseEqs()] >> ARITH_TAC) >>
         simp[] >> ntac 2 $ pop_assum kall_tac >>
         qexists0 >> simp[step_rel_cases] >> rpt $ goal_assum $ drule_at Any >>
@@ -2337,7 +2349,7 @@ Proof
         )
       >- ( (* out of bounds *)
         qmatch_goalsub_abbrev_tac `cstep_n _ foo` >>
-        `foo = Estep (cenv',cst,Exn sub_exn_v,ck')` by (
+        `foo = Estep (cenv',(cst,po),Exn sub_exn_v,ck')` by (
           unabbrev_all_tac >> simp[AllCaseEqs()] >> ARITH_TAC) >>
         simp[] >> ntac 2 $ pop_assum kall_tac >>
         qexists0 >> simp[step_rel_cases] >> rpt $ goal_assum $ drule_at Any >>
@@ -2495,7 +2507,7 @@ Proof
         unabbrev_all_tac >> gvs[env_ok_def] >> rpt (irule_at Any EQ_REFL >> simp[])) >>
       drule $ cj 2 env_ok_imps >> strip_tac >>
       drule_all strle >>
-      disch_then $ qspecl_then [`s2`,`s1`,`cst`,`ck'`] assume_tac >> gvs[] >>
+      disch_then $ qspecl_then [`s2`,`s1`,`(cst,po)`,`ck'`] assume_tac >> gvs[] >>
       qrefine `n + k` >> simp[cstep_n_add] >>
       qexists0 >> simp[] >> IF_CASES_TAC >> simp[step_rel_cases] >>
       rpt $ goal_assum $ drule_at Any >>
@@ -2511,7 +2523,7 @@ Proof
       >- (
         gvs[string_lt_nonrefl] >>
         ntac 1 (qrefine `SUC n` >> simp[cstep_n_def, cstep]) >>
-        `nsLookup cenv'.c (Short «False») = SOME (0,TypeStamp «False» 0)` by
+        `nsLookup cenv'.c (Short «False») = SOME (0,TypeStamp «False» 0 0)` by
           gvs[env_rel_def, cnenv_rel_def, prim_types_ok_def, bool_type_num_def] >>
         simp[do_con_check_def, build_conv_def] >>
         qexists0 >> simp[step_rel_cases] >> rpt $ goal_assum $ drule_at Any >>
@@ -2523,7 +2535,7 @@ Proof
         unabbrev_all_tac >> gvs[env_ok_def] >> rpt (irule_at Any EQ_REFL >> simp[])) >>
       drule $ cj 2 env_ok_imps >> strip_tac >>
       drule_all strle >>
-      disch_then $ qspecl_then [`s1`,`s2`,`cst`,`ck'`] assume_tac >> gvs[] >>
+      disch_then $ qspecl_then [`s1`,`s2`,`(cst,po)`,`ck'`] assume_tac >> gvs[] >>
       qrefine `n + k` >> simp[cstep_n_add] >>
       qexists0 >> simp[step_rel_cases] >> rpt $ goal_assum $ drule_at Any >>
       simp[stringTheory.string_le_def] >> IF_CASES_TAC >> gvs[] >>
@@ -2539,7 +2551,7 @@ Proof
         unabbrev_all_tac >> gvs[env_ok_def] >> rpt (irule_at Any EQ_REFL >> simp[])) >>
       drule $ cj 2 env_ok_imps >> strip_tac >>
       drule_all strle >>
-      disch_then $ qspecl_then [`s2`,`s1`,`cst`,`ck'`] assume_tac >> gvs[] >>
+      disch_then $ qspecl_then [`s2`,`s1`,`(cst,po)`,`ck'`] assume_tac >> gvs[] >>
       qrefine `n + k` >> simp[cstep_n_add] >>
       qexists0 >> simp[step_rel_cases] >> rpt $ goal_assum $ drule_at Any >>
       simp[string_ge_def] >> IF_CASES_TAC >> gvs[] >>
@@ -2555,11 +2567,11 @@ Proof
         unabbrev_all_tac >> gvs[env_ok_def] >> rpt (irule_at Any EQ_REFL >> simp[])) >>
       drule $ cj 2 env_ok_imps >> strip_tac >>
       qmatch_goalsub_abbrev_tac `cif::ck'` >> drule_all strle >>
-      disch_then $ qspecl_then [`s1`,`s2`,`cst`,`cif::ck'`] assume_tac >> gvs[] >>
+      disch_then $ qspecl_then [`s1`,`s2`,`(cst,po)`,`cif::ck'`] assume_tac >> gvs[] >>
       qrefine `n + k` >> simp[cstep_n_add] >> unabbrev_all_tac >>
       qrefine `SUC n` >> simp[cstep_n_def, cstep, do_if_def] >>
-      `nsLookup cenv'.c (Short «False») = SOME (0,TypeStamp «False» 0) ∧
-       nsLookup cenv'.c (Short «True») = SOME (0,TypeStamp «True» 0)` by
+      `nsLookup cenv'.c (Short «False») = SOME (0,TypeStamp «False» 0 0) ∧
+       nsLookup cenv'.c (Short «True») = SOME (0,TypeStamp «True» 0 1)` by
         gvs[env_rel_def, cnenv_rel_def, prim_types_ok_def, bool_type_num_def] >>
       simp[mlstring_gt_le] >> IF_CASES_TAC >> gvs[] >>
       qrefine `SUC n` >> simp[cstep_n_def, cstep] >>
@@ -2626,14 +2638,14 @@ Proof
     TOP_CASE_TAC >> gvs[] >> TOP_CASE_TAC >> gvs[] >>
     qrefine `SUC n` >> simp[cstep_n_def, cstep, list_to_cont_def] >>
     drule implode_SOME >> strip_tac >> gvs[] >>
-    `Conv (SOME (TypeStamp «::» 1)) [cv; list_to_v cvs] =
+    `Conv (SOME (TypeStamp «::» 1 1)) [cv; list_to_v cvs] =
      list_to_v (MAP (Litv o IntLit) il)` by (
       Cases_on `il` >> gvs[list_to_v_def, list_type_num_def] >>
       AP_TERM_TAC >> gvs[LIST_REL_EL_EQN] >> rw[LIST_EQ_REWRITE] >> gvs[EL_MAP]) >>
     gvs[] >> drule $ cj 3 env_ok_imps >> strip_tac >> gvs[] >>
     drule_all char_list >>
     disch_then $ qspecl_then
-      [`il`,`cst`,`(Capp Implode [] [],cenv')::ck'`] assume_tac >> gvs[] >>
+      [`il`,`(cst,po)`,`(Capp Implode [] [],cenv')::ck'`] assume_tac >> gvs[] >>
     qrefine `n + k` >> simp[cstep_n_add] >>
     qrefine `SUC n` >> simp[cstep, do_app_def] >>
     simp[GSYM implode_v_to_char_list_list_to_v, IMPLODE_EXPLODE_I] >>
@@ -2767,7 +2779,7 @@ Proof
   >- (simp[dstep_rel_cases, sstep, SF SFY_ss] >> irule_at Any EQ_REFL)
   >- (simp[dstep_rel_cases, sstep, SF SFY_ss] >> irule_at Any EQ_REFL) >>
   drule step1_rel >> simp[] >> strip_tac >> gvs[] >>
-  `cstep_n (SUC n) (Estep (cenv,dst.refs,ceve,ck)) ≠ Edone` by (
+  `cstep_n (SUC n) (Estep (cenv,(dst.refs,dst.ptr_eq_oracle),ceve,ck)) ≠ Edone` by (
     CCONTR_TAC >> gvs[step_rel_cases]) >>
   qrefine `m + n` >> simp[SUC_ADD_SYM, itree_semanticsPropsTheory.step_n_add] >>
   drule $ SRULE [] cstep_n_to_dstep_n >>
@@ -2775,7 +2787,7 @@ Proof
     [`benv`,`locs`,`Pvar «prog»`,`[CdlocalG lenv genv (final_gc flag)]`] assume_tac >>
   gvs[] >> pop_assum kall_tac >>
   reverse $ Cases_on
-    `cstep_n (SUC n) (Estep (cenv,dst.refs,ceve,ck))` >> gvs[]
+    `cstep_n (SUC n) (Estep (cenv,(dst.refs,dst.ptr_eq_oracle),ceve,ck))` >> gvs[]
   >- fs[Once step_rel_cases]
   >- (
     qpat_x_assum `step_rel _ _` mp_tac >>
@@ -3143,8 +3155,8 @@ Definition ns_rel_def:
         SOME (ExnStamp (n +   e_offset  ), LENGTH ts)) ∧
     (∀n ar cndefs. oEL n (SND ns) = SOME (ar, cndefs) ⇒
       ∀cn ts. MEM (cn, ts) cndefs ⇒
-        ALOOKUP senv cn =
-        SOME (TypeStamp cn (n +   t_offset  ), LENGTH ts))
+        ∃pos. ALOOKUP senv cn =
+              SOME (TypeStamp cn (n +   t_offset  ) pos, LENGTH ts))
 End
 
 
@@ -3220,14 +3232,14 @@ Proof
     last_x_assum $ drule_all >> gvs[same_type_def]
     )
   >- (
-    gvs[prim_types_ok_def] >> qexists_tac `TypeStamp any bool_type_num` >>
+    gvs[prim_types_ok_def] >> qexists_tac `TypeStamp any bool_type_num 0` >>
     rw[] >> gvs[same_type_def]
     )
   >- (
     last_x_assum mp_tac >> simp[MEM_MAP, EXISTS_PROD, MEM_EL] >> strip_tac >> gvs[] >>
     pop_assum $ assume_tac o GSYM >> gvs[oEL_THM] >> first_x_assum drule >> rw[] >>
-    qexists_tac `TypeStamp any (n + t_offset)` >> rw[MEM_MAP, EXISTS_PROD] >>
-    first_x_assum drule >> rw[same_type_def]
+    qexists_tac `TypeStamp any (n + t_offset) 0` >> rw[MEM_MAP, EXISTS_PROD] >>
+    first_x_assum drule >> rw[] >> simp[same_type_def]
     )
 QED
 
@@ -3454,9 +3466,15 @@ Theorem build_constrs_MAP[local,simp]:
   build_constrs stamp (MAP (λ(cn,tys). cn, MAP f tys) cndefs) =
   build_constrs stamp cndefs
 Proof
-  Induct_on `cndefs` >> rw[build_constrs_def] >>
-  rpt (pairarg_tac >> gvs[]) >>
-  simp[MAP_MAP_o, combinTheory.o_DEF, LAMBDA_PROD]
+  rw[build_constrs_def, LIST_EQ_REWRITE, indexedListsTheory.EL_MAPi, EL_MAP] >>
+  rpt (pairarg_tac >> gvs[])
+QED
+
+Theorem MAP_FST_build_constrs[local,simp]:
+  MAP FST (build_constrs stamp cndefs) = MAP FST cndefs
+Proof
+  rw[build_constrs_def, LIST_EQ_REWRITE, EL_MAP, indexedListsTheory.EL_MAPi] >>
+  pairarg_tac >> gvs[]
 QED
 
 
@@ -3466,17 +3484,17 @@ QED
 
 Definition initial_cnenv_def:
   initial_cnenv = [
-    («True», TypeStamp «True» bool_type_num, 0n);
-    («False», TypeStamp «False» bool_type_num, 0n);
-    («[]», TypeStamp «[]» list_type_num, 0n);
-    («::», TypeStamp «::» list_type_num, 2n);
+    («True», TypeStamp «True» bool_type_num 1, 0n);
+    («False», TypeStamp «False» bool_type_num 0, 0n);
+    («[]», TypeStamp «[]» list_type_num 0, 0n);
+    («::», TypeStamp «::» list_type_num 1, 2n);
     («Subscript», subscript_stamp, 0n)
     ]
 End
 
 Overload cnenv_of_tdefs = ``λtdefs.
   FLAT (MAPi (λn (ar,cndefs).
-      MAP (λ(cn,ts). cn, TypeStamp cn (n + t_init), LENGTH ts) cndefs) tdefs)``
+      MAPi (λpos (cn,ts). cn, TypeStamp cn (n + t_init) pos, LENGTH ts) cndefs) tdefs)``
 
 Overload cnenv_of_exns = ``λexns.
     MAPi (λn (cn,ts). (cn, ExnStamp (n + e_init), LENGTH ts)) exns``
@@ -3488,20 +3506,13 @@ Theorem ALOOKUP_cnenv_of_tdefs_NONE:
   ALOOKUP (cnenv_of_tdefs tdefs) k = NONE ⇔
     ¬ MEM k (MAP FST $ FLAT $ MAP SND tdefs)
 Proof
-  rw[ALOOKUP_NONE, MEM_MAP, EXISTS_PROD] >>
-  rw[MEM_FLAT, indexedListsTheory.MEM_MAPi, PULL_FORALL] >> eq_tac >> rw[]
-  >- (
-    CCONTR_TAC >> gvs[] >> last_x_assum mp_tac >> simp[PULL_EXISTS] >>
-    last_x_assum $ assume_tac o SRULE [MEM_EL] >> gvs[EL_MAP] >>
-    goal_assum drule >> pairarg_tac >> gvs[] >>
-    simp[MEM_MAP, EXISTS_PROD, SF SFY_ss] >>
-    first_assum $ irule_at Any >> simp[]
-    )
-  >- (
-    CCONTR_TAC >> gvs[] >> last_x_assum mp_tac >> simp[] >>
-    pairarg_tac >> gvs[MEM_MAP, EXISTS_PROD] >>
-    goal_assum $ drule_at Any >> simp[MEM_EL] >> goal_assum drule >> simp[]
-    )
+  qsuff_tac `MAP FST (cnenv_of_tdefs tdefs) = MAP FST (FLAT (MAP SND tdefs))`
+  >- simp[ALOOKUP_NONE] >>
+  simp[MAP_FLAT] >> AP_TERM_TAC >>
+  rw[LIST_EQ_REWRITE, EL_MAP, indexedListsTheory.EL_MAPi] >>
+  pairarg_tac >> gvs[] >>
+  rw[LIST_EQ_REWRITE, EL_MAP, indexedListsTheory.EL_MAPi] >>
+  pairarg_tac >> gvs[]
 QED
 
 Theorem ALOOKUP_MAP_MAP':
@@ -3512,30 +3523,61 @@ Proof
   Induct_on ‘al’ >> simp[FORALL_PROD]
 QED
 
+Theorem ALOOKUP_MAPi_TypeStamp[local]:
+  ∀cndefs j N k.
+    (ALOOKUP (MAPi (λpos (cn,ts). (cn, TypeStamp cn N (pos + j), LENGTH ts))
+                   cndefs) k = NONE ⇔ ALOOKUP cndefs k = NONE) ∧
+    (∀pos ts. ALL_DISTINCT (MAP FST cndefs) ∧ oEL pos cndefs = SOME (k,ts) ⇒
+       ALOOKUP (MAPi (λpos (cn,ts). (cn, TypeStamp cn N (pos + j), LENGTH ts))
+                     cndefs) k = SOME (TypeStamp k N (pos + j), LENGTH ts)) ∧
+    (∀res. ALOOKUP (MAPi (λpos (cn,ts).
+                            (cn, TypeStamp cn N (pos + j), LENGTH ts))
+                         cndefs) k = SOME res ⇒
+       ∃pos ts. oEL pos cndefs = SOME (k,ts) ∧
+                res = (TypeStamp k N (pos + j), LENGTH ts))
+Proof
+  Induct >> simp[FORALL_PROD, oEL_def] >> rpt gen_tac >>
+  first_x_assum $ qspecl_then [`j + 1`,`N`,`k`] strip_assume_tac >>
+  gvs[combinTheory.o_DEF, ADD1] >> rw[] >> gvs[]
+  >- (
+    disj1_tac >> gvs[oEL_THM, MEM_MAP] >> qexists ‘(k,ts)’ >>
+    simp[MEM_EL] >> qexists ‘pos - 1’ >> simp[]
+    ) >>
+  qpat_x_assum ‘∀pos' ts'. _’ drule >> simp[]
+QED
+
+Theorem ALOOKUP_MAPi_TypeStamp0[local] =
+  ALOOKUP_MAPi_TypeStamp |> Q.SPECL [`cndefs`,`0`] |> SRULE [] |> Q.GEN `cndefs`;
+
+Theorem ALOOKUP_MAPi_TypeStamp_NONE[local] =
+  cj 1 ALOOKUP_MAPi_TypeStamp0 |> SPEC_ALL |> iffRL |> GEN_ALL;
+
 Theorem ALOOKUP_cnenv_of_tdefs_SOME_lemma[local]:
-  ∀tdefs n ar cndefs k ts m.
+  ∀tdefs n ar cndefs k ts m pos.
   ALL_DISTINCT (MAP FST $ FLAT $ MAP SND tdefs) ∧
-  oEL n tdefs = SOME (ar,cndefs) ∧ MEM (k,ts) cndefs
+  oEL n tdefs = SOME (ar,cndefs) ∧ oEL pos cndefs = SOME (k,ts)
   ⇒
   ALOOKUP (FLAT (MAPi (λn (ar,cndefs).
-      MAP (λ(cn,ts). (cn, TypeStamp cn (n + m + t_init),
-                      LENGTH ts)) cndefs) tdefs)) k =
-      SOME (TypeStamp k (n + m + t_init), LENGTH ts)
+      MAPi (λpos (cn,ts). (cn, TypeStamp cn (n + m + t_init) pos,
+                           LENGTH ts)) cndefs) tdefs)) k =
+      SOME (TypeStamp k (n + m + t_init) pos, LENGTH ts)
 Proof
-  Induct >> rw[] >> gvs[oEL_THM] >> Cases_on `n` >> gvs[]
+  Induct >> rw[] >> gvs[oEL_THM] >>
+  `MEM (k,ts) cndefs` by (simp[MEM_EL] >> metis_tac[]) >>
+  Cases_on `n` >> gvs[]
   >- (
-    simp[ALOOKUP_APPEND, ALOOKUP_MAP_2, ALOOKUP_MAP_MAP'] >>
-    drule_at Any ALOOKUP_ALL_DISTINCT_MEM >> gvs[ALL_DISTINCT_APPEND]
+    gvs[ALL_DISTINCT_APPEND] >>
+    `oEL pos cndefs = SOME (k,ts)` by simp[oEL_THM] >>
+    drule_all $ cj 2 ALOOKUP_MAPi_TypeStamp0 >> simp[ALOOKUP_APPEND]
     ) >>
   pairarg_tac >> gvs[] >>
-  simp[ALOOKUP_APPEND, ALOOKUP_MAP_2, ALOOKUP_MAP_MAP'] >>
   `ALOOKUP cndefs' k = NONE` by (
     simp[ALOOKUP_NONE] >> gvs[ALL_DISTINCT_APPEND] >>
     CCONTR_TAC >> gvs[] >>
     first_x_assum drule >> gvs[MEM_MAP, MEM_FLAT, EXISTS_PROD, PULL_EXISTS] >>
     pop_assum kall_tac >> goal_assum $ drule_at Any >> simp[MEM_EL] >>
     goal_assum drule >> simp[]) >>
-  simp[] >> gvs[ALL_DISTINCT_APPEND] >>
+  simp[ALOOKUP_APPEND, ALOOKUP_MAPi_TypeStamp_NONE] >> gvs[ALL_DISTINCT_APPEND] >>
   last_x_assum drule_all >> simp[combinTheory.o_DEF, ADD1] >>
   disch_then $ qspec_then `m + 1` mp_tac >> simp[]
 QED
@@ -3547,24 +3589,25 @@ Theorem ALOOKUP_cnenv_of_tdefs_SOME =
 Theorem ALOOKUP_cnenv_of_tdefs_SOME_imp_lemma[local]:
   ∀tdefs m cn res.
   ALOOKUP (FLAT (MAPi (λn (ar,cndefs).
-      MAP (λ(cn,ts). (cn, TypeStamp cn (n + m + t_init),
-                      LENGTH ts))
+      MAPi (λpos (cn,ts). (cn, TypeStamp cn (n + m + t_init) pos,
+                           LENGTH ts))
           cndefs) tdefs)) cn =
       SOME res
-  ⇒ ∃n ar cndefs ts.
+  ⇒ ∃n ar cndefs ts pos.
       oEL n tdefs = SOME (ar,cndefs) ∧ MEM (cn,ts) cndefs ∧
-      res = (TypeStamp cn (n + m + t_init), LENGTH ts)
+      oEL pos cndefs = SOME (cn,ts) ∧
+      res = (TypeStamp cn (n + m + t_init) pos, LENGTH ts)
 Proof
   Induct >> rw[] >> pairarg_tac >> gvs[ALOOKUP_APPEND] >>
   reverse FULL_CASE_TAC >> gvs[]
   >- (
-    gvs[ALOOKUP_MAP_2, oEL_THM, ALOOKUP_MAP_MAP'] >> imp_res_tac ALOOKUP_MEM >>
-    goal_assum drule >> simp[]
+    drule $ cj 3 ALOOKUP_MAPi_TypeStamp0 >> strip_tac >> gvs[] >>
+    simp[oEL_def] >> gvs[oEL_THM, MEM_EL] >> qexists `pos` >> simp[]
     ) >>
   gvs[combinTheory.o_DEF, ADD1] >>
   last_x_assum $ qspec_then `m + 1` assume_tac >> gvs[] >>
   last_x_assum drule >> strip_tac >> gvs[] >>
-  qexists `SUC n` >> gvs[oEL_THM] >> goal_assum drule >> simp[]
+  qexists `SUC n` >> gvs[oEL_THM]
 QED
 
 Theorem ALOOKUP_cnenv_of_tdefs_SOME_imp =
@@ -3661,10 +3704,7 @@ Proof
   qid_spec_tac `n` >> Induct_on `tdefs` >> rw[build_typedefs_def] >>
   PairCases_on `h` >> rw[build_typedefs_def] >>
   simp[nsLookup_nsAppend_none, id_to_mods_def] >> gvs[] >>
-  simp[nsLookup_alist_to_ns_none, ALOOKUP_NONE] >>
-  simp[build_constrs_def, MAP_REVERSE] >>
-  simp[MAP_MAP_o, combinTheory.o_DEF, LAMBDA_PROD, GSYM FST_THM] >>
-  simp[MEM_MAP, FORALL_PROD] >> rw[] >> gvs[MEM_MAP, PULL_EXISTS]
+  simp[nsLookup_alist_to_ns_none, ALOOKUP_NONE, MAP_REVERSE]
 QED
 
 Theorem nsLookup_build_exns_SOME:
@@ -3681,25 +3721,36 @@ Proof
   first_x_assum irule >> simp[oEL_THM]
 QED
 
+Theorem ALOOKUP_build_constrs[local]:
+  ∀cndefs stamp pos cn ts.
+    ALL_DISTINCT (MAP FST cndefs) ∧ oEL pos cndefs = SOME (cn,ts) ⇒
+    ALOOKUP (build_constrs stamp cndefs) cn =
+      SOME (LENGTH ts, TypeStamp cn stamp pos)
+Proof
+  rw[oEL_THM] >>
+  `pos < LENGTH (build_constrs stamp cndefs)` by simp[build_constrs_def] >>
+  drule_at Any ALOOKUP_ALL_DISTINCT_EL >> simp[] >>
+  simp[build_constrs_def, indexedListsTheory.EL_MAPi]
+QED
+
 Theorem nsLookup_build_typedefs_SOME:
-  ∀tdefs n ar cndefs cn ts m.
+  ∀tdefs n ar cndefs cn ts m pos.
   ALL_DISTINCT (MAP FST $ FLAT $ MAP SND (tdefs : typedefs)) ∧
   oEL n tdefs = SOME (ar, cndefs) ∧
-  MEM (cn, ts) cndefs ⇒
+  oEL pos cndefs = SOME (cn, ts) ⇒
   nsLookup (build_typedefs m tdefs) (Short cn :(mlstring,mlstring) id) =
-    SOME (LENGTH ts, TypeStamp cn (n + m))
+    SOME (LENGTH ts, TypeStamp cn (n + m) pos)
 Proof
   Induct >> rw[build_typedefs_def, oEL_THM] >> gvs[ALL_DISTINCT_APPEND] >>
+  `MEM (cn,ts) cndefs` by (simp[MEM_EL] >> metis_tac[]) >>
   PairCases_on `h` >> gvs[] >> reverse $ Cases_on `n` >> gvs[build_typedefs_def] >>
   simp[nsLookup_nsAppend_some, id_to_mods_def]
   >- (disj1_tac >> gvs[oEL_THM] >> last_x_assum drule_all >> simp[]) >>
   DEP_REWRITE_TAC[nsLookup_build_typedefs_NONE] >> simp[] >>
   first_x_assum $ irule_at Any >> simp[MEM_MAP, EXISTS_PROD, SF SFY_ss] >>
-  simp[nsLookup_alist_to_ns_some, build_constrs_def] >>
-  DEP_REWRITE_TAC[alookup_distinct_reverse] >>
-  simp[MAP_MAP_o, combinTheory.o_DEF, LAMBDA_PROD, GSYM FST_THM] >>
-  simp[ALOOKUP_MAP_2] >> drule_all ALOOKUP_ALL_DISTINCT_MEM >>
-  rw[]
+  simp[nsLookup_alist_to_ns_some] >>
+  DEP_REWRITE_TAC[alookup_distinct_reverse] >> simp[] >>
+  irule ALOOKUP_build_constrs >> simp[oEL_THM]
 QED
 
 Theorem step_over_exndef:
@@ -3979,8 +4030,10 @@ Proof
         drule $ SRULE [] namespace_ok_append_cn_imps >>
         gvs[initial_namespace_def, reserved_cns_def] >>
         metis_tac[]) >>
-      simp[AllCaseEqs()] >> disj2_tac >>
-      simp[] >> irule ALOOKUP_cnenv_of_tdefs_SOME >>
+      simp[AllCaseEqs()] >>
+      qpat_x_assum `MEM (cn,ts) cndefs` $ strip_assume_tac o MATCH_MP (iffLR MEM_EL) >>
+      rename1 `(cn,ts) = EL pos cndefs` >>
+      qexists `pos` >> disj2_tac >> irule ALOOKUP_cnenv_of_tdefs_SOME >>
       simp[oEL_THM] >> gvs[namespace_ok_def, ALL_DISTINCT_APPEND]
       )
     )
@@ -4069,8 +4122,8 @@ Theorem compile_correct:
   namespace_init_ok ns ∧
   safe_itree (itree_of (exp_of e))
   ⇒ itree_rel (itree_of (exp_of e))
-              (itree_semantics (compile_with_preamble c ns e)) ∧
-    safe_itree ffi_convention (itree_semantics (compile_with_preamble c ns e))
+              (itree_semantics po (compile_with_preamble c ns e)) ∧
+    safe_itree ffi_convention (itree_semantics po (compile_with_preamble c ns e))
 Proof
   simp[itree_of_def, semantics_def, itree_semantics_def, cns_ok_def] >> strip_tac >>
   irule_at Any compile_itree_rel >> irule_at Any compile_safe_itree >>
@@ -4083,7 +4136,7 @@ Proof
   qmatch_goalsub_abbrev_tac `[ffi_array;strle_dec;char_list_dec]` >>
   ntac 2 $ once_rewrite_tac[GSYM APPEND_ASSOC] >>
   qmatch_goalsub_abbrev_tac `compile_namespace _ ++ prog` >>
-  qspecl_then [`ns'`,`start_env`,`start_dstate`,`[]`,`HD prog`,`TL prog`]
+  qspecl_then [`ns'`,`start_env`,`start_dstate po`,`[]`,`HD prog`,`TL prog`]
     mp_tac step_over_compile_namespace >>
   impl_tac
   >- (
