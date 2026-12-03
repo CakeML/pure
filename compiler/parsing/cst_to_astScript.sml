@@ -18,25 +18,9 @@ Overload ptsize = “parsetree_size (K 0) (K 0) (K 0)”;
 Overload ptlsize = “parsetree1_size (K 0) (K 0) (K 0)”;
 
 Definition mkFunTy_def:
-  mkFunTy [] = tyOp "Bool" [] ∧ (* bogus but should never occur *)
+  mkFunTy [] = tyOp «Bool» [] ∧ (* bogus but should never occur *)
   mkFunTy [ty] = ty ∧
-  mkFunTy (ty::rest) = tyOp "Fun" [ty; mkFunTy rest]
-End
-
-Definition destAlphaT_str_def:
-  destAlphaT_str t = OPTION_MAP explode (destAlphaT t)
-End
-
-Definition destSymbolT_str_def:
-  destSymbolT_str t = OPTION_MAP explode (destSymbolT t)
-End
-
-Definition destStringT_str_def:
-  destStringT_str t = OPTION_MAP explode (destStringT t)
-End
-
-Definition destFFIT_str_def:
-  destFFIT_str t = OPTION_MAP explode (destFFIT t)
+  mkFunTy (ty::rest) = tyOp «Fun» [ty; mkFunTy rest]
 End
 
 Definition grab_def:
@@ -158,7 +142,6 @@ Proof
   simp[]
 QED
 
-
 Definition astType_def:
   astType nt (Lf _) = NONE ∧
   (astType nt1 (Nd nt2 args) =
@@ -168,8 +151,8 @@ Definition astType_def:
      | [] => NONE
      | [pt] =>
          do
-           s <- destAlphaT_str ' (destTOK ' (destLf pt));
-           c1 <- oHD s;
+           s <- destAlphaT ' (destTOK ' (destLf pt));
+           c1 <- oHD (explode s);
            if isUpper c1 then SOME $ tyOp s []
            else SOME $ tyVar s
          od
@@ -188,7 +171,7 @@ Definition astType_def:
            else if t = LbrackT then
              do
                assert(tokcheck rd RbrackT);
-               SOME $ tyOp "[]" [ty]
+               SOME $ tyOp «[]» [ty]
              od
            else NONE
          od
@@ -215,7 +198,7 @@ Definition astType_def:
      | [pt] => astType nTyBase pt
      | op_pt :: rest =>
          do
-           opnm <- destAlphaT_str ' (destTOK ' (destLf op_pt)) ;
+           opnm <- destAlphaT ' (destTOK ' (destLf op_pt)) ;
            ty_args <- astTypeBaseL rest ;
            SOME $ tyOp opnm ty_args
          od
@@ -252,7 +235,7 @@ Definition astLit_def:
     case args of
       [] => NONE
     | [pt] => (lift litInt $ destIntT ' (destTOK ' (destLf pt))) ++
-              (lift litString $ destStringT_str ' (destTOK ' (destLf pt)))
+              (lift litString $ destStringT ' (destTOK ' (destLf pt)))
     | _ => NONE
 End
 
@@ -265,8 +248,8 @@ Definition astOp_def:
     | [pt] =>
         do
           t <- destTOK ' (destLf pt) ;
-          destSymbolT_str t ++ (if t = StarT then SOME "*"
-                            else if t = ColonT then SOME ":"
+          destSymbolT t ++ (if t = StarT then SOME «*»
+                            else if t = ColonT then SOME «:»
                             else NONE)
         od
     | [bqt1; idpt; bqt2] =>
@@ -274,7 +257,7 @@ Definition astOp_def:
           assert (tokcheck bqt1 (SymbolT «`») ∧
                   tokcheck bqt2 (SymbolT «`»));
           t <- destTOK ' (destLf idpt);
-          destAlphaT_str t
+          destAlphaT t
         od
     | _ => NONE
 End
@@ -287,7 +270,7 @@ Proof
 QED
 
 Definition astalpha_def:
-  astalpha pt = destAlphaT_str ' (destTOK ' (destLf pt))
+  astalpha pt = destAlphaT ' (destTOK ' (destLf pt))
 End
 
 
@@ -295,7 +278,7 @@ Definition astlcname_def:
   astlcname pt =
   do
     nm <- astalpha pt;
-    assert (lcname (implode nm));
+    assert (lcname nm);
     return nm;
   od
 End
@@ -304,7 +287,7 @@ Definition astcapname_def:
   astcapname pt =
   do
     nm <- astalpha pt;
-    assert (capname (implode nm));
+    assert (capname nm);
     return nm
   od
 End
@@ -380,8 +363,8 @@ End
 
 Definition tok_action_def:
   tok_action (INL stktok, INL inptok) =
-  do (stkprec, stka) <- tokprec (implode stktok) ;
-     (inpprec, inpa) <- tokprec (implode inptok) ;
+  do (stkprec, stka) <- tokprec stktok ;
+     (inpprec, inpa) <- tokprec inptok ;
      if inpprec < stkprec then SOME Reduce
      else if stkprec < inpprec then SOME Shift
      else if stka ≠ inpa ∨ stka = NonAssoc then NONE
@@ -393,26 +376,26 @@ End
 
 Definition mkSym_def:
   mkSym s = THE (do
-                  c1 <- oHD s ;
+                  c1 <- oHD (explode s) ;
                   if isUpper c1 then SOME $ expCon s []
                   else if isAlpha c1 ∨ c1 ≠ #":" then SOME $ expVar s
-                  else if s = ":" then SOME $ expCon "::" []
+                  else if s = «:» then SOME $ expCon «::» []
                   else SOME $ expCon s []
                 od ++ SOME (expVar s))
 End
 
 Definition mkFFISym_def:
   mkFFISym s : pure_config$atom_op =
-  if s = "__Len" then Len
-  else if s = "__Elem" then Elem
-  else if s = "__Concat" then Concat
-  else if s = "__Implode" then Implode
-  else if s = "__Substring" then Substring
-  else if s = "__StrEq" then StrEq
-  else if s = "__StrLt" then StrLt
-  else if s = "__StrLeq" then StrLeq
-  else if s = "__StrGt" then StrGt
-  else if s = "__StrGeq" then StrGeq
+  if s = «__Len» then Len
+  else if s = «__Elem» then Elem
+  else if s = «__Concat» then Concat
+  else if s = «__Implode» then Implode
+  else if s = «__Substring» then Substring
+  else if s = «__StrEq» then StrEq
+  else if s = «__StrLt» then StrLt
+  else if s = «__StrLeq» then StrLeq
+  else if s = «__StrGt» then StrGt
+  else if s = «__StrGeq» then StrGeq
   else Message s
 End
 
@@ -430,8 +413,8 @@ Definition ast_OUTR_def:
 End
 
 Definition str_OUTL_def:
-  str_OUTL (INL x) = (x:string) ∧
-  str_OUTL _ = ""
+  str_OUTL (INL x) = (x:mlstring) ∧
+  str_OUTL _ = «»
 End
 
 Definition handlePrecs_def:
@@ -446,14 +429,13 @@ Definition handlePrecs_def:
   |> ([], sumlist)
 End
 
-
 Datatype:
   resolve_decl = resolve_declPattern patAST
-               | resolve_declFun string (patAST list)
+               | resolve_declFun mlstring (patAST list)
 End
 
 Definition exp_to_pat_def:
-  exp_to_pat (expVar s) = (if s = "_" then SOME $ patUScore else SOME $ patVar s) ∧
+  exp_to_pat (expVar s) = (if s = «_» then SOME $ patUScore else SOME $ patVar s) ∧
   exp_to_pat (expCon s es) = OPTION_MAP (patApp s) (OPT_MMAP exp_to_pat es) ∧
   exp_to_pat (expTup es) = OPTION_MAP patTup (OPT_MMAP exp_to_pat es) ∧
   exp_to_pat (expLit l) = SOME $ patLit l ∧
@@ -493,15 +475,15 @@ Definition astExp_def:
        [] => NONE
      | [pt] =>
          do
-           vnm <- destAlphaT_str ' (destTOK ' (destLf pt)) ;
+           vnm <- destAlphaT ' (destTOK ' (destLf pt)) ;
            SOME $ mkSym vnm
          od ++ (lift expLit $ astLit pt) ++
          do
            assert (tokcheck pt UnderbarT) ;
-           SOME $ expVar "_"
+           SOME $ expVar «_»
          od ++
          do
-           ffi_s <- destFFIT_str ' (destTOK ' (destLf pt)) ;
+           ffi_s <- destFFIT ' (destTOK ' (destLf pt)) ;
            return $ expOp (mkFFISym ffi_s) []
          od
      | [lp;rp] =>
@@ -594,16 +576,16 @@ Definition astExp_def:
          od
    else if nt1 = nEqBindSeq then
      case args of
-       [] => return (expLet [] (expVar ""))
+       [] => return (expLet [] (expVar «»))
      | pt1 :: rest =>
          do
            assert (tokcheck pt1 LbraceT);
            (adecs,rest') <<- grabsepby astExpDec SemicolonT rest;
            rbpt <- oHD rest';
            assert (tokcheck rbpt RbraceT ∧ LENGTH rest' = 1);
-           return (expLet adecs (expVar ""))
+           return (expLet adecs (expVar «»))
          od ++
-         OPTION_MAP (λads. expLet ads (expVar ""))
+         OPTION_MAP (λads. expLet ads (expVar «»))
                     (OPT_MMAP astExpDec (pt1::rest))
    else
      NONE) ∧
@@ -633,7 +615,7 @@ Definition astExp_def:
          od ++
          do
            assert (tokcheck eq_t (SymbolT «::»)) ;
-           vnm <- destAlphaT_str ' (destTOK ' (destLf e1_pt)) ;
+           vnm <- destAlphaT ' (destTOK ' (destLf e1_pt)) ;
            ty <- astType nTy e2_pt;
            SOME (expdecTysig vnm ty)
          od
@@ -785,14 +767,14 @@ Definition astDecl_def:
      | [idtok; coloncolontok; ty_pt] =>
          do
            assert (tokcheck coloncolontok (SymbolT «::»));
-           vnm <- destAlphaT_str ' (destTOK ' (destLf idtok)) ;
+           vnm <- destAlphaT ' (destTOK ' (destLf idtok)) ;
            ty <- astType nTy ty_pt;
            return (declTysig vnm ty)
          od
      | (datatok :: dname_tok :: arg1_or_eq :: rest) =>
          do
            assert (tokcheck datatok (AlphaT «data»));
-           dnm <- destAlphaT_str ' (destTOK ' (destLf dname_tok));
+           dnm <- destAlphaT ' (destTOK ' (destLf dname_tok));
            (args, rhs) <- grab astlcname (arg1_or_eq :: rest);
            assert (2 ≤ LENGTH rhs) ;
            eqpt <- oEL 0 rhs;

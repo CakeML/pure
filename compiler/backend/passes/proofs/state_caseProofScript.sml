@@ -3,7 +3,7 @@
  *)
 Theory state_caseProof
 Ancestors
-  string option sum pair list alist finite_map pred_set
+  mlstring option sum pair list alist finite_map pred_set
   rich_list arithmetic pure_exp_lemmas pure_misc pure_config
   pure_semantics[qualified]
   stateLang
@@ -11,8 +11,8 @@ Libs
   BasicProvers dep_rewrite
 
 
-Overload True[local] = “App (Cons "True") [] :stateLang$exp”
-Overload False[local] = “App (Cons "False") [] :stateLang$exp”
+Overload True[local] = “App (Cons «True») [] :stateLang$exp”
+Overload False[local] = “App (Cons «False») [] :stateLang$exp”
 Overload Fail = “App (AtomOp Add) [] :stateLang$exp”
 Overload Proj = “λn i x. App (Proj n i) [x:stateLang$exp]”
 Overload IsEq = “λn i x. App (IsEq n i) [x:stateLang$exp]”
@@ -134,7 +134,7 @@ Inductive v_rel:
 [env_rel:]
   (∀tenv senv.
      (∀n. ALOOKUP tenv n = NONE ⇔ ALOOKUP senv n = NONE) ∧
-     (∀(n:string) tv.
+     (∀(n :mlstring) tv.
        ALOOKUP tenv n = SOME tv ⇒
        ∃sv. ALOOKUP senv n = SOME sv ∧ v_rel tv sv) ⇒
      env_rel tenv senv)
@@ -267,53 +267,62 @@ Proof
   \\ res_tac \\ fs []
 QED
 
-Theorem compile_rel_Lam_inv:
-  ∀n e t. compile_rel (Lam n e) t ⇒ ∃u. t = Lam n u ∧ compile_rel e u
+Theorem bad_thunk_update_rel:
+  v_rel x h ⇒
+    bad_thunk_update t x = bad_thunk_update t h
 Proof
-  rw [Once compile_rel_cases]
+  rw []
+  \\ gvs [bad_thunk_update_def] \\ rw []
+  \\ iff_tac \\ gvs [] \\ rw []
+  \\ gvs [thunk_or_thunk_loc_def, dest_anyThunk_def, oneline dest_Thunk_def,
+          oneline dest_Recclosure_def, AllCaseEqs()]
+  \\ Cases_on ‘h’ \\ Cases_on ‘x’ \\ gvs []
+  \\ qpat_x_assum ‘v_rel _ _’ mp_tac
+  \\ rw [Once v_rel_cases]
+  >- (
+    TOP_CASE_TAC \\ gvs []
+    \\ Cases_on ‘ALOOKUP l0' m’ \\ gvs []
+    \\ Cases_on ‘x’ \\ gvs []
+    \\ drule_all_then assume_tac ALOOKUP_SOME_EL_2 \\ gvs []
+    \\ gvs [EVERY_EL]
+    \\ last_x_assum $ drule_then assume_tac \\ gvs [])
+  \\ TOP_CASE_TAC \\ gvs []
+  \\ Cases_on ‘ALOOKUP l0 m’ \\ gvs []
+  \\ Cases_on ‘x’ \\ gvs []
+  \\ qpat_x_assum ‘MAP FST _ = MAP FST _’ (assume_tac o GSYM)
+  \\ drule_at (Pos $ el 2) ALOOKUP_SOME_EL_2
+  \\ disch_then drule \\ strip_tac \\ gvs []
+  \\ qpat_x_assum ‘MAP FST _ = MAP FST _’ (assume_tac o GSYM)
+  \\ drule_all ALOOKUP_list_rel \\ strip_tac \\ gvs []
+  \\ rgs [Once compile_rel_cases] \\ gvs [expand_Case_def, AllCaseEqs()]
+  \\ gvs [Once $ oneline rows_of_def, AllCaseEqs()]
 QED
 
-Theorem dest_anyThunk_Recclosure_Lam:
-  EVERY (λ(n,x). ∃v y. x = Lam v y) f ⇒
-  dest_anyThunk (Recclosure f env n) = NONE
+Theorem store_assign_rel:
+  state_rel s1 s2 ∧
+  store_rel v w ⇒
+    OPTREL (LIST_REL store_rel)
+      (store_assign n v s1)
+      (store_assign n w s2)
 Proof
-  rw[dest_anyThunk_def] >> Cases_on `ALOOKUP f n` >> gvs[] >>
-  drule ALOOKUP_MEM >> strip_tac >> gvs[EVERY_MEM] >>
-  qpat_x_assum `∀e. MEM e f ⇒ _` (qspec_then `(n,x)` mp_tac) >> rw[] >> simp[]
-QED
-
-Theorem every_lam_compile_rel:
-  EVERY (λ(n,x). ∃v y. x = Lam v y) tfns ∧
-  LIST_REL compile_rel (MAP SND tfns) (MAP SND sfns) ⇒
-  EVERY (λ(n,x). ∃v y. x = Lam v y) sfns
-Proof
-  qid_spec_tac `sfns` >> Induct_on `tfns` >> Cases_on `sfns` >>
-  rw[] >> PairCases_on `h` >> PairCases_on `h'` >> gvs[] >>
-  drule compile_rel_Lam_inv >> gvs[] >> strip_tac >> gvs[]
-QED
-
-Theorem bad_thunk_update_v_rel:
-  v_rel tv sv ⇒
-  (bad_thunk_update m tv ⇔ bad_thunk_update m sv)
-Proof
-  rw[Once v_rel_cases,bad_thunk_update_def,thunk_or_thunk_loc_def] >>
-  imp_res_tac every_lam_compile_rel >>
-  simp[dest_anyThunk_Recclosure_Lam,dest_anyThunk_def]
-QED
-
-Theorem store_assign_thunk_rel:
-  state_rel st1 st2 ∧ v_rel v1 v2 ⇒
-  OPTREL state_rel
-    (store_assign n (ThunkMem m v1) st1)
-    (store_assign n (ThunkMem m v2) st2)
-Proof
-  rw[state_rel_def,store_assign_def,LIST_REL_EL_EQN] >>
-  Cases_on `n < LENGTH st1` >> gvs[] >> res_tac >>
-  Cases_on `EL n st1` >> Cases_on `EL n st2` >>
-  gvs[store_rel_def,store_same_type_def,LIST_REL_EL_EQN,
-      EL_LUPDATE,LENGTH_LUPDATE] >> rw[] >> res_tac >> gvs[store_rel_def] >>
-  disj1_tac >> qexists `n` >> gvs[store_rel_def] >>
-  TRY (Cases_on `t`) >> TRY (Cases_on `t'`) >> gvs[]
+  rw []
+  \\ gvs [state_rel_def, OPTREL_def]
+  \\ Cases_on ‘store_assign n v s1’ \\ Cases_on ‘store_assign n w s2’ \\ gvs []
+  >- (
+    gvs [store_assign_def, LIST_REL_EL_EQN, EL_LUPDATE]
+    \\ last_x_assum $ drule_then assume_tac \\ gvs []
+    \\ gvs [oneline store_rel_def]
+    \\ rpt (FULL_CASE_TAC \\ gvs [])
+    \\ gvs [store_same_type_def])
+  >- (
+    gvs [store_assign_def, LIST_REL_EL_EQN, EL_LUPDATE]
+    \\ last_x_assum $ drule_then assume_tac \\ gvs []
+    \\ gvs [oneline store_rel_def]
+    \\ rpt (FULL_CASE_TAC \\ gvs [])
+    \\ gvs [store_same_type_def])
+  \\ gvs [LIST_REL_EL_EQN] \\ rw []
+  \\ gvs [store_assign_def, EL_LUPDATE]
+  \\ IF_CASES_TAC \\ gvs []
 QED
 
 Theorem application_thm:
@@ -460,8 +469,30 @@ Proof
        \\ res_tac \\ Cases_on ‘EL n x’ \\ gvs [store_rel_def]
        \\ gvs [LIST_REL_EL_EQN])
     >- simp [Once v_rel_cases,LIST_REL_EL_EQN,state_rel_def])
-  >~ [‘AllocMutThunk’] >- suspend "alloc_mut_thunk"
-  >~ [‘UpdateMutThunk’] >- suspend "update_mut_thunk"
+  >~ [‘AllocMutThunk’] >-
+   (gvs [application_def,step,step_res_rel_cases]
+    \\ TOP_CASE_TAC \\ gvs [OPTREL_def]
+    \\ Cases_on ‘bad_thunk_update t x’ \\ gvs []
+    \\ imp_res_tac bad_thunk_update_rel \\ gvs []
+    \\ simp [Once v_rel_cases]
+    \\ fs [state_rel_def]
+    \\ imp_res_tac LIST_REL_LENGTH \\ fs []
+    \\ fs [LIST_REL_SNOC,store_rel_def])
+  >~ [‘UpdateMutThunk’] >-
+   (gvs [application_def,step,step_res_rel_cases]
+    \\ qpat_x_assum ‘v_rel x h’ mp_tac
+    \\ simp [Once v_rel_cases] \\ strip_tac \\ gvs []
+    \\ TOP_CASE_TAC \\ gvs [OPTREL_def]
+    \\ IF_CASES_TAC \\ gvs []
+    \\ imp_res_tac bad_thunk_update_rel \\ gvs []
+    \\ Cases_on ‘store_assign n (ThunkMem t x') x0’ \\ gvs []
+    \\ imp_res_tac store_assign_rel \\ gvs []
+    \\ first_x_assum $ qspecl_then [‘ThunkMem t h'’, ‘ThunkMem t x'’] mp_tac
+    \\ simp [store_rel_def]
+    \\ disch_then $ qspec_then ‘n’ assume_tac \\ gvs []
+    \\ qpat_x_assum ‘SOME _ = _’ (assume_tac o GSYM) \\ gvs [OPTREL_def]
+    \\ simp [Once v_rel_cases]
+    \\ gvs [state_rel_def,LIST_REL_EL_EQN] \\ rw [])
   >~ [‘ForceMutThunk’] >-
    (once_rewrite_tac [application_def]
     \\ rgs [Once application_def]
@@ -488,42 +519,6 @@ Proof
   \\ imp_res_tac get_atoms_thm \\ gvs [AllCaseEqs()]
   \\ simp [Once v_rel_cases]
 QED
-
-Resume application_thm[alloc_mut_thunk]:
- gvs [application_def,step,step_res_rel_cases]
-    \\ qpat_x_assum ‘v_rel x h’ mp_tac
-    \\ simp [Once v_rel_cases] \\ strip_tac \\ gvs []
-    \\ gvs [AllCaseEqs()]
-    \\ Cases_on ‘ss’ \\ gvs []
-    \\ fs [state_rel_def]
-    \\ imp_res_tac LIST_REL_LENGTH \\ fs []
-    \\ simp [Once v_rel_cases]
-    \\ fs [LIST_REL_SNOC,store_rel_def]
-    \\ simp [Once v_rel_cases,LIST_REL_EL_EQN,EL_REPLICATE]
-    \\ imp_res_tac every_lam_compile_rel
-    \\ gvs [LIST_REL_EL_EQN,bad_thunk_update_def,
-            thunk_or_thunk_loc_def,dest_anyThunk_def,
-            dest_anyThunk_Recclosure_Lam]
-    \\ simp [state_rel_def,LIST_REL_SNOC,store_rel_def,Once v_rel_cases]
-    \\ gvs [LIST_REL_EL_EQN]
-QED
-
-Resume application_thm[update_mut_thunk]:
- gvs [application_def,step,step_res_rel_cases]
-    \\ qpat_x_assum ‘v_rel x h’ mp_tac
-    \\ simp [Once v_rel_cases] \\ strip_tac \\ gvs []
-    \\ Cases_on ‘ts’ \\ Cases_on ‘ss’ \\ gvs []
-    \\ imp_res_tac bad_thunk_update_v_rel
-    \\ imp_res_tac store_assign_thunk_rel
-    \\ gvs [AllCaseEqs(),step_res_rel_cases]
-    \\ simp [Once v_rel_cases]
-    \\ qpat_x_assum `∀n m. OPTREL state_rel _ _`
-         (qspecl_then [`n`,`t`] mp_tac) \\ gvs[] \\ strip_tac \\ gvs[]
-    \\ Cases_on `store_assign n (ThunkMem t h') x''` \\ gvs[]
-    \\ rpt (goal_assum drule) \\ gvs[]
-QED
-
-Finalise application_thm;
 
 Theorem step_n_lets_for:
   ∀svs1 svs0 n senv h1 h2.
@@ -783,7 +778,7 @@ Proof
    (Cases_on ‘ts’ \\ Cases_on ‘ss’ \\ gvs [step,step_res_rel_cases])
   >~ [‘IfK’] >-
    (gvs [step]
-    \\ Cases_on ‘v1 = Constructor "True" [] ∨ v1 = Constructor "False" []’ \\ gvs []
+    \\ Cases_on ‘v1 = Constructor «True» [] ∨ v1 = Constructor «False» []’ \\ gvs []
     \\ qpat_x_assum ‘v_rel _ _’ mp_tac
     \\ simp [Once v_rel_cases] \\ rw []
     \\ fs [step_res_rel_cases]

@@ -7,12 +7,12 @@ Ancestors
   llist bag pred_set relation rich_list finite_map pure_print
   pure_cexp pure_to_cake pureParse pure_inference
   pure_letrec_cexp pure_demands_analysis pure_inline_cexp
-  fromSexp simpleSexpParse
+  mlsexp ast_sexp
 Libs
   term_tactic dep_rewrite BasicProvers
 
 Definition ast_to_string_def:
-  ast_to_string prog = print_sexp (listsexp (MAP decsexp prog))
+  ast_to_string prog = explode (sexp_to_string (from_dec_list prog))
 End
 
 Overload debug_print = ``λs. empty_ffi (implode s)``;

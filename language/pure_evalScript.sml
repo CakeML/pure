@@ -3,7 +3,7 @@
 *)
 Theory pure_eval
 Ancestors
-  fixedPoint arithmetic list string alist option pair ltree llist
+  fixedPoint arithmetic list mlstring alist option pair ltree llist
   bag pred_set relation rich_list finite_map pure_exp pure_value
 Libs
   term_tactic dep_rewrite BasicProvers
@@ -11,15 +11,15 @@ Libs
 (* weak-head values *)
 
 Datatype:
-  wh = wh_Constructor string (exp list)
-     | wh_Closure string exp
+  wh = wh_Constructor mlstring (exp list)
+     | wh_Closure mlstring exp
      | wh_Atom lit
      | wh_Error
      | wh_Diverge
 End
 
-Overload wh_True = ``wh_Constructor "True" []``;
-Overload wh_False = ``wh_Constructor "False" []``;
+Overload wh_True = ``wh_Constructor «True» []``;
+Overload wh_False = ``wh_Constructor «False» []``;
 
 Definition freevars_wh_def[simp]:
   freevars_wh (wh_Constructor s es) = BIGUNION (set (MAP freevars es)) ∧
@@ -99,8 +99,8 @@ Definition eval_wh_to_def:
         (if LENGTH xs ≠ 3 then wh_Error else
            case HD vs of
            | wh_Constructor t ys =>
-              (if t = "True" ∧ ys = [] then EL 1 vs else
-               if t = "False" ∧ ys = [] then EL 2 vs else wh_Error)
+              (if t = «True» ∧ ys = [] then EL 1 vs else
+               if t = «False» ∧ ys = [] then EL 2 vs else wh_Error)
            | wh_Diverge => wh_Diverge
            | _ => wh_Error)
       | Seq =>
@@ -200,14 +200,16 @@ Proof
     THEN1 (
       gs [get_atoms_def, CaseEq "bool", CaseEq "option", MEM_MAP]
       \\ fs [GSYM pure_miscTheory.NIL_iff_NOT_MEM]
-      \\ gs [EXISTS_MAP, combinTheory.o_DEF, EVERY_MAP])
+      \\ gs [EXISTS_MAP, combinTheory.o_DEF, EVERY_MAP]
+      \\ gvs [GSYM pure_miscTheory.NIL_iff_NOT_MEM])
     \\ gs [CaseEqs ["bool", "option", "sum"]]
     \\ qpat_x_assum ‘_ ≠ NONE’ mp_tac
     \\ simp [Once get_atoms_def]
     \\ gs [MEM_MAP, CaseEq "bool", EXISTS_MAP, EXISTS_MEM]
     \\ rw [] \\ gs []
     >- (
-      ‘eval_wh_to (n - 1) a ≠ wh_Diverge’
+      rename1 ‘error_Atom (eval_wh_to (n - 1) a)’
+      \\ ‘eval_wh_to (n - 1) a ≠ wh_Diverge’
         by (strip_tac \\ gs [])
       \\ ‘n-1 ≤ k-1’ by fs []
       \\ first_x_assum (drule_all_then assume_tac)
@@ -381,7 +383,7 @@ Proof
   \\ fs [eval_wh_eq] \\ fs [eval_wh_to_def]
   \\ reverse (Cases_on ‘l=[]’) \\ gvs []
   THEN1 (qexists_tac ‘k+1’ \\ fs [])
-  \\ Cases_on ‘s ≠ "True" ∧ s ≠ "False"’
+  \\ Cases_on ‘m ≠ «True» ∧ m ≠ «False»’
   THEN1 (fs [] \\ qexists_tac ‘k+1’ \\ fs [])
   \\ gvs [] \\ rename [‘eval_wh q = wh_Diverge’]
   \\ (Cases_on ‘eval_wh q = wh_Diverge’ \\ fs []
@@ -431,7 +433,7 @@ Proof
   \\ TRY (fs [eval_wh_eq] \\ fs [eval_wh_to_def]
           \\ qexists_tac ‘k+1’ \\ fs [] \\ NO_TAC)
   \\ fs [eval_wh_eq] \\ fs [eval_wh_to_def]
-  \\ Cases_on ‘s ≠ s'’ \\ gvs []
+  \\ Cases_on ‘m ≠ s’ \\ gvs []
   THEN1 (qexists_tac ‘k+1’ \\ fs [])
   \\ Cases_on ‘LENGTH l ≤ i’ \\ fs []
   THEN1 (qexists_tac ‘k+1’ \\ fs [])
@@ -461,14 +463,15 @@ QED
 
 Theorem get_atoms_eval_wh_to_inc:
   ∀l as.
-    get_atoms (MAP (λa. eval_wh_to k a) l) = SOME as ∧
+    get_atoms (MAP (eval_wh_to k) l) = SOME as ∧
     k ≤ k'
-  ⇒ get_atoms (MAP (λa. eval_wh_to k' a) l) = SOME as
+  ⇒ get_atoms (MAP (eval_wh_to k') l) = SOME as
 Proof
   rpt strip_tac
   \\ Cases_on ‘as’ \\ gs []
   >- (
     gs [get_atoms_def, MEM_MAP, CaseEq "bool", EXISTS_MAP, EXISTS_MEM]
+    \\ rename1 ‘MEM a l’
     \\ `eval_wh_to k a ≠ wh_Diverge`
       by (strip_tac \\ gs [])
     \\ drule_all eval_wh_inc \\ rw []
@@ -482,8 +485,8 @@ QED
 
 Theorem get_atoms_eval_wh_to_SOME:
   ∀l as.
-    get_atoms (MAP (λa. eval_wh a) l) = SOME as
-  ⇒ ∃k. get_atoms (MAP (λa. eval_wh_to k a) l) = SOME as
+    get_atoms (MAP eval_wh l) = SOME as
+  ⇒ ∃k. get_atoms (MAP (eval_wh_to k) l) = SOME as
 Proof
   rpt gen_tac
   \\ Cases_on ‘as’ \\ gs []
@@ -519,13 +522,14 @@ QED
 
 Theorem get_atoms_eval_wh_SOME:
   ∀l k as.
-    get_atoms (MAP (λa. eval_wh_to k a) l) = SOME as
-  ⇒ get_atoms (MAP (λa. eval_wh a) l) = SOME as
+    get_atoms (MAP (eval_wh_to k) l) = SOME as
+  ⇒ get_atoms (MAP eval_wh l) = SOME as
 Proof
   rpt gen_tac
   \\ Cases_on ‘as’ \\ gs []
   >- (
     gs [get_atoms_def, MEM_MAP, CaseEq "bool", PULL_EXISTS, EXISTS_MEM] \\ rw []
+    \\ rename1 ‘MEM a l’
     \\ first_assum (irule_at Any)
     \\ simp [eval_wh_def]
     \\ DEEP_INTRO_TAC some_intro \\ rw []
@@ -557,8 +561,8 @@ QED
 
 Theorem get_atoms_eval_wh_NONE:
   ∀l.
-    (∀k. get_atoms (MAP (λa. eval_wh_to k a) l) = NONE)
-  ⇒ get_atoms (MAP (λa. eval_wh a) l) = NONE
+    (∀k. get_atoms (MAP (eval_wh_to k) l) = NONE)
+  ⇒ get_atoms (MAP eval_wh l) = NONE
 Proof
   rw [get_atoms_def, EXISTS_MAP, EXISTS_MEM, MEM_MAP] \\ gs []
   >- (
@@ -736,7 +740,7 @@ Proof
       pop_assum mp_tac >>
       DEEP_INTRO_TAC some_intro >> rw[] >>
       gvs[eval_wh_to_def] >>
-      `∀k. get_atoms (MAP (λa. eval_wh_to k a) xs) = NONE` by (
+      `∀k. get_atoms (MAP (eval_wh_to k) xs) = NONE` by (
         CCONTR_TAC >> gvs[] >>
         first_x_assum (qspec_then `SUC k` assume_tac) >> gvs[] >>
         rpt (FULL_CASE_TAC >> gvs[])) >>
@@ -897,8 +901,8 @@ End
 
 Definition no_err_eval_def:
   no_err_eval x = case v_unfold eval_wh x of
-			| Error => Diverge
-			| rest  => rest
+      | Error => Diverge
+      | rest  => rest
 End
 
 Definition dest_Closure_def:
@@ -918,8 +922,8 @@ Proof
   rw [] \\ Cases_on ‘v’ \\ gs[dest_Closure_def]
 QED
 
-Overload True  = “Constructor "True" []”;
-Overload False = “Constructor "False" []”;
+Overload True  = “Constructor «True» []”;
+Overload False = “Constructor «False» []”;
 
 Definition el_def:
   el s i x =
@@ -1010,7 +1014,7 @@ Proof
   simp [eval_def,el_def]
   \\ once_rewrite_tac [v_unfold]
   \\ Cases_on ‘eval_wh x’ \\ fs [eval_wh_Proj,EL_MAP]
-  \\ Cases_on ‘s ≠ s'’ \\ gvs []
+  \\ Cases_on ‘m ≠ s’ \\ gvs []
   \\ Cases_on ‘i < LENGTH l’ \\ gvs []
   \\ once_rewrite_tac [EQ_SYM_EQ]
   \\ simp [Once v_unfold]
@@ -1037,8 +1041,8 @@ QED
 
 Theorem eval_Seq:
   eval (Seq x y) = if eval x = Diverge then Diverge
-		   else if eval x = Error then Error
-		   else eval y
+      else if eval x = Error then Error
+      else eval y
 Proof
   simp [eval_def]
   \\ once_rewrite_tac [v_unfold]

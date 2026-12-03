@@ -80,18 +80,26 @@ in
       (``pure_oc``, 3, pure_oc_conv eval)
     ]
 
+    (* the conversions evaluate with the finished compset, which
+       contains the conversions themselves: tie the knot via a ref *)
     val cs = ref (computeLib.add_thms funs compset)
     fun eval tm = computeLib.CBV_CONV (!cs) tm
-    val cs' = foldl (fn (c, acc) => computeLib.add_conv c acc)
-                    (!cs) (convs eval)
-    val cs' = computeLib.extend_compset [computeLib.Tys [``:utype``]] cs'
-    val _ = cs := cs'
+    val compset =
+      List.foldl
+        (fn (conv, cs) => computeLib.add_conv conv cs)
+        (!cs)
+        (convs eval)
+    val compset =
+      computeLib.extend_compset [computeLib.Tys [``:utype``]] compset
+    val _ = cs := compset
+
     in
-      cs'
+      compset
     end
 
-  fun pure_infer_compset () = let
-    val cmp = computeLib.extend_compset (
+  val pure_infer_compset = let
+    val cmp = reduceLib.num_compset
+    val cmp = Lib.C computeLib.extend_compset cmp (
               computeLib.Extenders [
                 optionLib.OPTION_rws,
                 pairLib.add_pair_compset,
@@ -112,22 +120,24 @@ in
               map (computeLib.Defs o theory_computes) [
                 "pure_inference", "pure_inference_common",
                 "mlmap", "mlstring", "balanced_map", "pure_vars"
-              ]) reduceLib.num_compset
+                ]
+          )
     in cmp end
 
-  val pure_infer_eval = CBV_CONV (pure_infer_compset ())
+  val pure_infer_eval = CBV_CONV pure_infer_compset
 
-  fun pure_parse_infer_compset () = let
-    val cmp = pure_infer_compset ()
-    val cmp = computeLib.extend_compset (
+  val pure_parse_infer_compset = let
+    val cmp = pure_infer_compset
+    val cmp = Lib.C computeLib.extend_compset cmp (
               computeLib.Extenders [pred_setLib.add_pred_set_compset] ::
               computeLib.Tys [``:source_values$v``] ::
               map (computeLib.Defs o theory_computes) [
                 "pure_print", "parsing", "source_values"
-              ]) cmp
+                ]
+              )
     in cmp end
 
-  val pure_parse_infer_eval = CBV_CONV (pure_parse_infer_compset ())
+  val pure_parse_infer_eval = CBV_CONV pure_parse_infer_compset
 
 end
 

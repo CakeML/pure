@@ -95,7 +95,8 @@ Theorem freevars_distinct:
   ∀x. freevars (distinct x) ⊆ freevars x
 Proof
   simp[distinct_def] >>
-  recInduct freevars_ind >> rw[letrec_recurse_def] >> gvs[GSYM distinct_def] >>
+  recInduct freevars_ind >> rw[letrec_recurse_def] >>
+  gvs[GSYM distinct_def, GSYM (REWRITE_RULE [GSYM FUN_EQ_THM] distinct_def)] >>
   gvs[set_MAP_FST_make_distinct, SUBSET_DEF] >> rw[] >>
   gvs[MEM_FILTER, MEM_FLAT, MEM_MAP, FORALL_PROD, PULL_EXISTS]
   >- metis_tac[] >>
@@ -468,7 +469,7 @@ Proof
      (fs [AllCaseEqs()] \\ qexists_tac ‘ck’ \\ fs []
       \\ Cases_on ‘eval_wh_to k x1’ \\ fs [])
     \\ Cases_on ‘eval_wh_to k x1’ \\ gvs []
-    \\ rename [‘eval_wh_to (ck + k) g = wh_Closure _ e1’]
+    \\ rename [‘eval_wh_to (ck + k) g = wh_Closure s e1’]
     \\ ‘letrec_rel c (bind1 s x2 e) (bind1 s y e1)’ by (
       rw[bind1_def] >> unabbrev_all_tac >>
       irule letrec_rel_split_subst >> simp[] >>
@@ -661,7 +662,7 @@ Proof
           gvs[MEM_MAP, PULL_EXISTS, FORALL_PROD] >> metis_tac[]) >>
         gvs[GSYM ALOOKUP_NONE] >>
         qmatch_asmsub_abbrev_tac `MAP (λ(f,e).(f, g e)) xs2` >>
-        drule (MEM_MAP_f |> INST_TYPE [beta |-> ``:string # exp``]) >>
+        drule (MEM_MAP_f |> INST_TYPE [beta |-> ``:mlstring # exp``]) >>
         disch_then (qspec_then `λ(f,e). (f, g e)` assume_tac) >> gvs[] >>
         `ALL_DISTINCT (MAP FST new_xs)` by gvs[] >>
         drule_all ALOOKUP_ALL_DISTINCT_MEM >> rw[] >>
@@ -876,7 +877,7 @@ Proof
   >- (
     CASE_TAC >> gvs[]
     >- (
-      qsuff_tac `get_atoms (MAP (λa. eval_wh_to (k − 1) a) ys) = NONE`
+      qsuff_tac `get_atoms (MAP (eval_wh_to (k − 1)) ys) = NONE`
       >- (rw[] >> qexists_tac `0` >> simp[]) >>
       gvs[get_atoms_NONE_eq] >> imp_res_tac LIST_REL_LENGTH >> gvs[] >>
       csimp[EL_MAP] >> gvs[EL_MAP] >>
@@ -914,7 +915,7 @@ Proof
     >- (
       gvs[get_atoms_SOME_NONE_eq, EL_MAP] >>
       qsuff_tac
-        `∃ck. get_atoms (MAP (λa. eval_wh_to (ck + k − 1) a) ys) = SOME NONE`
+        `∃ck. get_atoms (MAP (eval_wh_to (ck + k − 1)) ys) = SOME NONE`
       >- (rw[] >> qexists_tac `ck` >> simp[]) >>
       simp[get_atoms_SOME_NONE_eq]
       \\ gvs [EXISTS_MAP, EXISTS_MEM, EVERY_MEM, LIST_REL_EL_EQN, MEM_EL,
@@ -930,7 +931,7 @@ Proof
     ) >>
     rename1 `SOME (SOME as)` >>
     qsuff_tac
-      `∃ck. get_atoms (MAP (λa. eval_wh_to (ck + k − 1) a) ys) = SOME (SOME as)`
+      `∃ck. get_atoms (MAP (eval_wh_to (ck + k − 1)) ys) = SOME (SOME as)`
     >- (
       rw[] >>
       qexists_tac `ck` >> simp[] >>
@@ -1510,7 +1511,8 @@ Theorem split_all_freevars:
 Proof
   simp[split_all_def] >> recInduct freevars_ind >>
   rw[letrec_recurse_def, exp_eq_refl, letrecs_distinct_def] >>
-  gvs[GSYM split_all_def]
+  gvs[GSYM split_all_def,
+      GSYM (REWRITE_RULE [GSYM FUN_EQ_THM] split_all_def)]
   >- (
     gvs[MAP_MAP_o, combinTheory.o_DEF] >> AP_TERM_TAC >> AP_TERM_TAC >>
     rw[MAP_EQ_f] >> gvs[EVERY_MEM]
@@ -1553,7 +1555,8 @@ Theorem split_all_correct:
 Proof
   simp[split_all_def] >> recInduct freevars_ind >>
   rw[letrec_recurse_def, exp_eq_refl, letrecs_distinct_def] >>
-  gvs[GSYM split_all_def]
+  gvs[GSYM split_all_def,
+      GSYM (REWRITE_RULE [GSYM FUN_EQ_THM] split_all_def)]
   >- (
     irule exp_eq_Prim_cong >> gvs[LIST_REL_EL_EQN] >> rw[EL_MAP] >>
     last_x_assum irule >> gvs[EVERY_EL, EL_MEM]
@@ -1597,7 +1600,8 @@ Theorem split_all_letrecs_distinct:
 Proof
   simp[split_all_def] >>
   recInduct freevars_ind >> rw[letrecs_distinct_def, letrec_recurse_def] >>
-  gvs[EVERY_MAP, EVERY_MEM, FORALL_PROD] >> gvs[GSYM split_all_def] >>
+  gvs[EVERY_MAP, EVERY_MEM, FORALL_PROD] >> gvs[GSYM split_all_def,
+      GSYM (REWRITE_RULE [GSYM FUN_EQ_THM] split_all_def)] >>
   pop_assum kall_tac >>
   `∀fn body. MEM (fn,body) lcs ⇒ letrecs_distinct (split_all body)` by (
     rw[] >> res_tac) >>
@@ -1739,7 +1743,8 @@ Theorem freevars_clean_all:
   ∀x. freevars (clean_all x) ⊆ freevars x
 Proof
   simp[clean_all_def] >>
-  recInduct freevars_ind >> rw[letrec_recurse_def] >> gvs[GSYM clean_all_def] >>
+  recInduct freevars_ind >> rw[letrec_recurse_def] >> gvs[GSYM clean_all_def,
+      GSYM (REWRITE_RULE [GSYM FUN_EQ_THM] clean_all_def)] >>
   gvs[SUBSET_DEF] >> rw[] >> gvs[MEM_MAP, PULL_EXISTS]
   >- metis_tac[] >>
   drule $ SRULE [SUBSET_DEF] freevars_clean_one >>

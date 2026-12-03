@@ -1,6 +1,6 @@
 Theory pure_inferenceProof
 Ancestors
-  pair arithmetic string option pred_set list rich_list alist
+  pair arithmetic mlstring option pred_set list rich_list alist
   finite_map sptree mlmap pure_misc pure_typing pure_typingProps
   pure_typingProof pure_tcexp pure_tcexp_lemmas
   pure_inference_common pure_unification pure_inference
@@ -1664,12 +1664,12 @@ Proof
     >- simp[Once pure_apply_subst_min]
     )
   >- (
-    qmatch_asmsub_abbrev_tac `FDOM _ = diff` >>
-    `FINITE diff` by (unabbrev_all_tac >> irule FINITE_DIFF >> simp[]) >>
+    qmatch_asmsub_abbrev_tac `FDOM _ = vdiff` >>
+    `FINITE vdiff` by (unabbrev_all_tac >> irule FINITE_DIFF >> simp[]) >>
     drule $ INST_TYPE [beta |-> ``:num``] cardinalTheory.CARD_CARDEQ_I >>
-    disch_then $ qspec_then `count (CARD diff)` mp_tac >> simp[] >>
+    disch_then $ qspec_then `count (CARD vdiff)` mp_tac >> simp[] >>
     rw[cardinalTheory.cardeq_def] >>
-    first_x_assum $ qspec_then `FUN_FMAP f diff` mp_tac >> simp[] >>
+    first_x_assum $ qspec_then `FUN_FMAP f vdiff` mp_tac >> simp[] >>
     imp_res_tac BIJ_IMAGE >> rw[] >> simp[] >>
     pop_assum mp_tac >>
     DEP_REWRITE_TAC[pure_walkstar_pure_apply_subst_pure_walkstar] >>
@@ -4220,7 +4220,7 @@ Proof
   Cases_on `tysig` >> gvs[] >> simp[namespace_ok_def] >> rw[]
   >- (gvs[EVERY_MEM] >> rw[] >> first_x_assum drule >> pairarg_tac >> gvs[])
   >- (
-    gvs[ALL_DISTINCT_APPEND] >> gvs[MEM_MAP, implodeEQ] >>
+    gvs[ALL_DISTINCT_APPEND] >> gvs[MEM_MAP] >>
     strip_tac >> strip_tac >> first_x_assum irule >> simp[] >>
     simp[pure_configTheory.reserved_cns_def]
     )

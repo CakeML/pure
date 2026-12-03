@@ -5,9 +5,12 @@ Theory pure_inferProg
 Ancestors
   pure_parseProg pure_inference
 Libs
-  basis
+  basis MapProgLib
 
 val _ = translation_extends "pure_parseProg";
+
+(* MEM is x IN set l in HOL master; translate it as MEMBER *)
+val _ = use_mem_intro := true;
 
 val _ = (max_print_depth := 1000);
 
@@ -86,7 +89,24 @@ Proof
   \\ metis_tac []
 QED
 
-val r = translate (def_of_const “isubst” |> RW [LLOOKUP_INTRO]);
+val r = translate_no_ind (def_of_const “isubst” |> RW [LLOOKUP_INTRO]);
+
+Theorem isubst_ind[local]:
+  isubst_ind
+Proof
+  once_rewrite_tac [fetch "-" "isubst_ind_def"]
+  >> rpt gen_tac
+  >> rpt (disch_then strip_assume_tac)
+  >> match_mp_tac (latest_ind ())
+  >> rpt strip_tac
+  >> last_x_assum match_mp_tac
+  >> rpt strip_tac
+  >> gvs [FORALL_PROD, pure_inference_commonTheory.itype_distinct, pure_inference_commonTheory.itype_11,
+          ml_translatorTheory.MEMBER_INTRO]
+  >> metis_tac []
+QED
+
+val _ = isubst_ind |> update_precondition;
 
 val isubst_side = Q.prove (
   ‘∀b a. isubst_side a b ⇔ T’,
@@ -102,7 +122,24 @@ val r = translate sptreeTheory.union_def;
 val r = translate sptreeTheory.lrnext_def;
 val r = translate sptreeTheory.foldi_def;
 val r = translate pure_inferenceTheory.infer_cons_def;
-val r = translate pure_inference_commonTheory.itype_of_def;
+val r = translate_no_ind pure_inference_commonTheory.itype_of_def;
+
+Theorem itype_of_ind[local]:
+  itype_of_ind
+Proof
+  once_rewrite_tac [fetch "-" "itype_of_ind_def"]
+  >> rpt gen_tac
+  >> rpt (disch_then strip_assume_tac)
+  >> match_mp_tac (latest_ind ())
+  >> rpt strip_tac
+  >> last_x_assum match_mp_tac
+  >> rpt strip_tac
+  >> gvs [FORALL_PROD, pure_inference_commonTheory.itype_distinct, pure_inference_commonTheory.itype_11,
+          ml_translatorTheory.MEMBER_INTRO]
+  >> metis_tac []
+QED
+
+val _ = itype_of_ind |> update_precondition;
 val r = translate pure_inference_commonTheory.iFunctions_def;
 val r = translate FOLDL;
 val r = translate list_insert_def;
@@ -130,9 +167,26 @@ val r = translate
   (pure_inferenceTheory.infer'_prim_def
    |> SIMP_RULE std_ss [infer_bind_eq,infer_ignore_bind_eq]);
 
-val r = translate
+val r = translate_no_ind
   (pure_inferenceTheory.infer'_def
    |> SIMP_RULE std_ss [infer_bind_eq,infer_ignore_bind_eq]);
+
+Theorem infer'_ind[local]:
+  infer'_ind (:'a)
+Proof
+  once_rewrite_tac [fetch "-" "infer'_ind_def"]
+  >> rpt gen_tac
+  >> rpt (disch_then strip_assume_tac)
+  >> match_mp_tac (latest_ind ())
+  >> rpt strip_tac
+  >> last_x_assum match_mp_tac
+  >> rpt strip_tac
+  >> gvs [FORALL_PROD, pure_cexpTheory.cexp_distinct, pure_cexpTheory.cexp_11,
+          ml_translatorTheory.MEMBER_INTRO]
+  >> metis_tac []
+QED
+
+val _ = infer'_ind |> update_precondition;
 
 val r = translate pure_inferencePropsTheory.infer'_infer;
 
@@ -143,6 +197,11 @@ val _ = (length (hyp r) = 0) orelse fail (); (* no side conditions *)
  *-----------------------------------------------------------------------*)
 
 val _ = add_preferred_thy "-";
+
+(* CakeML now supports finite maps only at registered key types *)
+val _ = MapProgLib.add_fmap_for_cmp miscTheory.TotOrd_num_cmp;
+val _ = translate (miscTheory.fmap_update_def |> GSYM |> oneline
+                     |> INST_TYPE [alpha |-> “:num”]);
 
 Theorem PRECONDITION_INTRO[local]:
   (b ==> (x = y)) ==> (x = if PRECONDITION b then y else x)
@@ -228,6 +287,14 @@ val r = translate
   |> SIMP_RULE std_ss [PULL_FORALL,EXISTS_eq,MAP,MEMBER_def]
   |> SPEC_ALL
   |> MATCH_MP PRECONDITION_INTRO)
+
+Theorem pure_oc_ind_ok[local]:
+  pure_oc_ind
+Proof
+  rewrite_tac [fetch "-" "pure_oc_ind_def"] >> MATCH_ACCEPT_TAC pure_oc_ind
+QED
+
+val _ = pure_oc_ind_ok |> update_precondition;
 
 Theorem pure_oc_side[local]:
   pure_oc_side s t v = pure_wfs s
@@ -391,6 +458,14 @@ val r = translate
   |> MATCH_MP PRECONDITION_INTRO
   |> ONCE_REWRITE_RULE [pure_walkstar_eta]);
 
+Theorem pure_walkstar_ind_ok[local]:
+  pure_walkstar_ind
+Proof
+  rewrite_tac [fetch "-" "pure_walkstar_ind_def"] >> MATCH_ACCEPT_TAC pure_walkstar_ind
+QED
+
+val _ = pure_walkstar_ind_ok |> update_precondition;
+
 Theorem pure_walkstar_side:
   pure_walkstar_side s t = pure_wfs s
 Proof
@@ -406,6 +481,25 @@ Proof
 QED
 
 val _ = pure_walkstar_side |> update_precondition;
+
+val r = translate_no_ind pure_inferenceTheory.freecvars_def;
+
+Theorem freecvars_ind[local]:
+  freecvars_ind
+Proof
+  once_rewrite_tac [fetch "-" "freecvars_ind_def"]
+  >> rpt gen_tac
+  >> rpt (disch_then strip_assume_tac)
+  >> match_mp_tac (latest_ind ())
+  >> rpt strip_tac
+  >> last_x_assum match_mp_tac
+  >> rpt strip_tac
+  >> gvs [FORALL_PROD, pure_inference_commonTheory.itype_distinct,
+          pure_inference_commonTheory.itype_11, ml_translatorTheory.MEMBER_INTRO]
+  >> metis_tac []
+QED
+
+val _ = freecvars_ind |> update_precondition;
 
 (*-----------------------------------------------------------------------*
    solve
@@ -464,7 +558,24 @@ val r = solve_side |> update_precondition;
 
 val r = translate pure_inferenceTheory.infer_top_level_def;
 
-val r = translate pure_typingTheory.freetyvars_ok_def;
+val r = translate_no_ind pure_typingTheory.freetyvars_ok_def;
+
+Theorem freetyvars_ok_ind[local]:
+  freetyvars_ok_ind
+Proof
+  once_rewrite_tac [fetch "-" "freetyvars_ok_ind_def"]
+  >> rpt gen_tac
+  >> rpt (disch_then strip_assume_tac)
+  >> match_mp_tac (latest_ind ())
+  >> rpt strip_tac
+  >> last_x_assum match_mp_tac
+  >> rpt strip_tac
+  >> gvs [FORALL_PROD, pure_typingTheory.type_distinct,
+          pure_typingTheory.type_11, ml_translatorTheory.MEMBER_INTRO]
+  >> metis_tac []
+QED
+
+val _ = freetyvars_ok_ind |> update_precondition;
 
 Theorem type_wf_eq[local]:
   type_wf typedefs v ⇔
@@ -483,7 +594,7 @@ Theorem type_wf_eq[local]:
      | M t => type_wf typedefs t
 Proof
   Cases_on ‘v’ \\ fs [pure_typingTheory.type_wf_def]
-  \\ fs [EVERY_MAP]
+  \\ fs [EVERY_MAP, SF ETA_ss]
   \\ rpt (CASE_TAC \\ fs []) \\ eq_tac \\ rw []
 QED
 

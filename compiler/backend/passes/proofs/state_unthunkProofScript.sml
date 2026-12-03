@@ -4,7 +4,7 @@
  *)
 Theory state_unthunkProof
 Ancestors
-  string option sum pair list alist finite_map pred_set
+  mlstring option sum pair list alist finite_map pred_set
   rich_list arithmetic pure_exp_lemmas pure_misc pure_config
   pure_semantics[qualified]
   stateLang
@@ -14,11 +14,11 @@ Libs
 
 Overload "app" = “λe1 e2. App AppOp [e1;e2]”;
 
-Overload True  = “App (Cons "True")  []”;
-Overload False = “App (Cons "False") []”;
+Overload True  = “App (Cons «True»)  []”;
+Overload False = “App (Cons «False») []”;
 
-Overload True_v  = “stateLang$Constructor "True"  []”;
-Overload False_v = “stateLang$Constructor "False" []”;
+Overload True_v  = “stateLang$Constructor «True»  []”;
+Overload False_v = “stateLang$Constructor «False» []”;
 
 (****************************************)
 
@@ -45,28 +45,27 @@ Definition Lets_def:
 End
 
 Definition Letrec_imm_def:
-  (Letrec_imm vs (Var v) ⇔ F) ∧
-  (Letrec_imm vs (Lam (SOME _) _) ⇔ T) ∧
-  (Letrec_imm vs _ ⇔ F)
+  (Letrec_imm (Lam (SOME _) _) ⇔ T) ∧
+  (Letrec_imm _ ⇔ F)
 End
 
 Definition Letrec_split_def:
-  Letrec_split vs [] = ([],[]) ∧
-  Letrec_split vs ((v:string,x)::fns) =
-    let (xs,ys) = Letrec_split vs fns in
+  Letrec_split [] = ([],[]) ∧
+  Letrec_split ((v :mlstring,x)::fns) =
+    let (xs,ys) = Letrec_split fns in
       case dest_Delay x of
       | NONE => (xs,(v,x)::ys)
-      | SOME y => ((v,Letrec_imm vs y,y)::xs,ys)
+      | SOME y => ((v,Letrec_imm y,y)::xs,ys)
 End
 
 Definition some_alloc_thunk_def:
-  some_alloc_thunk (v:string,b,y:exp) =
+  some_alloc_thunk (v :mlstring,b,y:exp) =
     (SOME v, App (AllocMutThunk NotEvaluated) [IntLit 0])
 End
 
 Definition update_delay_def:
   update_delay (v,b,y) =
-    (NONE:string option,
+    (NONE :mlstring option,
      if b then
        App (UpdateMutThunk Evaluated) [Var v; y]
      else
@@ -75,7 +74,7 @@ End
 
 Definition comp_Letrec_def:
   comp_Letrec xs y =
-    let (delays,funs) = Letrec_split (MAP FST xs) xs in
+    let (delays,funs) = Letrec_split xs in
       Lets (MAP some_alloc_thunk delays) $
       Letrec funs $
       Lets (MAP update_delay delays) y
@@ -228,7 +227,7 @@ Inductive v_rel:
 
 [env_rel:]
   (∀p tenv senv.
-     (∀(n:string) tv.
+     (∀(n :mlstring) tv.
        ALOOKUP tenv n = SOME tv ⇒
        ∃sv. ALOOKUP senv n = SOME sv ∧ v_rel p tv sv) ⇒
      env_rel p tenv senv)
@@ -1188,6 +1187,14 @@ Proof
   >~ [‘v_rel _ (Atom l) v2’] >- rgs [Once v_rel_cases]
 QED
 
+Theorem bad_thunk_update_rel:
+  v_rel p x h ∧
+  ¬bad_thunk_update t x ⇒
+    ¬bad_thunk_update t h
+Proof
+  metis_tac [bad_thunk_update_def, thunk_or_thunk_loc_rel]
+QED
+
 Theorem application_thm:
   application op tvs ts tk = (t_0,t_1,t_2) ∧
   application op svs (SOME ss) sk = (s_0,s_1,s_2) ∧
@@ -1218,7 +1225,20 @@ Proof
     \\ rpt strip_tac
     \\ gvs [oEL_THM,state_rel_def]
     \\ imp_res_tac LIST_REL_LENGTH \\ gvs [SNOC_APPEND,EL_APPEND1])
-  \\ Cases_on ‘∃t. op = AllocMutThunk t’ \\ rw [] THEN1 (suspend "alloc_mut_thunk")
+  \\ Cases_on ‘∃t. op = AllocMutThunk t’ \\ rw [] THEN1
+   (gvs [application_def,LENGTH_EQ_NUM_compute,error_def,value_def]
+    \\ gvs [AllCaseEqs(),step_res_rel_cases]
+    >- (imp_res_tac bad_thunk_update_rel \\ gvs [])
+    \\ irule_at Any cont_rel_ext \\ simp []
+    \\ irule_at Any v_rel_Ref_Thunk \\ simp []
+    \\ gvs [state_rel_def]
+    \\ imp_res_tac LIST_REL_LENGTH
+    \\ gvs [GSYM ZIP_APPEND,FILTER_APPEND,SNOC_APPEND]
+    \\ gvs [LIST_REL_EL_EQN] \\ rw []
+    \\ TRY (irule_at Any thunk_rel_ext \\ gvs [thunk_rel_def])
+    \\ TRY (irule_at Any store_rel_ext \\ gvs [store_rel_def])
+    \\ gvs [oEL_THM,state_rel_def]
+    \\ imp_res_tac LIST_REL_LENGTH \\ gvs [SNOC_APPEND,EL_APPEND1])
   \\ qexists_tac ‘[]’ \\ fs []
   \\ Cases_on ‘op = ForceMutThunk’ \\ rw [] THEN1
    (gvs [application_def,LENGTH_EQ_NUM_compute,error_def,value_def]
@@ -1234,7 +1254,33 @@ Proof
     \\ simp [Once step_res_rel_cases]
     \\ ntac 2 $ simp[Once cont_rel_cases]
     \\ simp[env_rel_def, Once v_rel_cases])
-  \\ Cases_on ‘∃t. op = UpdateMutThunk t’ \\ rw [] THEN1 (suspend "update_mut_thunk")
+  \\ Cases_on ‘∃t. op = UpdateMutThunk t’ \\ rw [] THEN1
+   (gvs [application_def,LENGTH_EQ_NUM_compute,error_def,value_def]
+    \\ Cases_on ‘x’ \\ gvs []
+    \\ Cases_on ‘ts’ \\ gvs []
+    \\ Cases_on ‘bad_thunk_update t x'’ \\ gvs []
+    \\ drule_all_then assume_tac bad_thunk_update_rel \\ gvs []
+    \\ qpat_x_assum ‘v_rel _ (ThunkLoc _) _’ mp_tac
+    \\ once_rewrite_tac [v_rel_cases] \\ simp []
+    \\ rpt strip_tac \\ gvs []
+    \\ imp_res_tac bad_thunk_update_rel \\ gvs []
+    \\ qpat_x_assum ‘_ = (t_0,t_1,t_2)’ mp_tac
+    \\ simp [store_assign_def]
+    \\ IF_CASES_TAC \\ gvs [] \\ rw []
+    \\ qpat_x_assum ‘store_same_type _ _’ mp_tac
+    \\ simp [store_same_type_def]
+    \\ ntac 2 (TOP_CASE_TAC \\ gvs [])
+    \\ gvs [store_assign_def]
+    \\ drule state_rel_thunk
+    \\ disch_then drule \\ gvs []
+    \\ simp [oEL_THM]
+    \\ strip_tac \\ gvs []
+    \\ gvs [store_same_type_def]
+    \\ simp [Once step_res_rel_cases, Once v_rel_cases]
+    \\ rw []
+    \\ gvs [EL_LUPDATE]
+    \\ IF_CASES_TAC \\ gvs []
+    \\ imp_res_tac find_loc_lemma \\ gvs [oEL_THM])
   \\ Cases_on ‘∃k. op = Cons k’ \\ rw [] THEN1
    (gvs [application_def,get_atoms_def,value_def,error_def]
     \\ once_rewrite_tac [step_res_rel_cases] \\ fs []
@@ -1292,46 +1338,6 @@ Proof
   \\ simp [Once v_rel_cases]
 QED
 
-Resume application_thm[alloc_mut_thunk]:
- gvs [application_def,LENGTH_EQ_NUM_compute,error_def,value_def]
-    \\ gvs [AllCaseEqs(),step_res_rel_cases]
-    \\ Cases_on `t` \\ gvs[bad_thunk_update_def]
-    \\ imp_res_tac thunk_or_thunk_loc_rel \\ gvs[]
-    \\ irule_at Any cont_rel_ext \\ simp []
-    \\ irule_at Any v_rel_Ref_Thunk \\ simp []
-    \\ gvs [state_rel_def]
-    \\ imp_res_tac LIST_REL_LENGTH
-    \\ gvs [GSYM ZIP_APPEND,FILTER_APPEND,SNOC_APPEND]
-    \\ gvs [LIST_REL_EL_EQN] \\ rw []
-    \\ TRY (irule_at Any thunk_rel_ext \\ gvs [thunk_rel_def])
-    \\ TRY (irule_at Any store_rel_ext \\ gvs [store_rel_def])
-    \\ gvs [oEL_THM,state_rel_def]
-    \\ imp_res_tac LIST_REL_LENGTH \\ gvs [SNOC_APPEND,EL_APPEND1]
-QED
-
-Resume application_thm[update_mut_thunk]:
- gvs [application_def,LENGTH_EQ_NUM_compute,error_def,value_def]
-    \\ Cases_on ‘x’ \\ gvs []
-    \\ Cases_on ‘ts’ \\ gvs []
-    \\ qpat_x_assum ‘v_rel _ (ThunkLoc _) _’ mp_tac
-    \\ once_rewrite_tac [v_rel_cases] \\ simp []
-    \\ rpt strip_tac \\ gvs []
-    \\ Cases_on `t` \\ gvs[bad_thunk_update_def]
-    \\ imp_res_tac thunk_or_thunk_loc_rel \\ gvs[]
-    \\ Cases_on `store_assign n (ThunkMem t x') x` \\ gvs[]
-    \\ gvs[store_assign_def,store_same_type_def]
-    \\ `∃v. oEL n x = SOME (ThunkMem NotEvaluated v)` by
-         (Cases_on `EL n x` \\ gvs[oEL_THM] \\ FULL_CASE_TAC \\ gvs[])
-    \\ drule_all state_rel_thunk \\ strip_tac \\ gvs[oEL_THM]
-    \\ simp[Once step_res_rel_cases, Once v_rel_cases]
-    \\ gvs[EL_LUPDATE,LENGTH_LUPDATE] \\ rw[] \\ gvs[]
-    \\ imp_res_tac find_loc_lemma \\ gvs[oEL_THM,EL_LUPDATE]
-    \\ Cases_on `thunk_or_thunk_loc x'` \\ gvs[]
-    \\ rw[EL_LUPDATE,LENGTH_LUPDATE] \\ gvs[]
-QED
-
-Finalise application_thm;
-
 Definition make_let_env_def:
   make_let_env [] n env = env ∧
   make_let_env (x::xs) n env = make_let_env xs (n+1) ((FST x,ThunkLoc n)::env)
@@ -1352,10 +1358,14 @@ Proof
   >- (first_x_assum $ irule_at Any \\ fs [])
   \\ PairCases_on ‘h’ \\ gvs [some_alloc_thunk_def,Lets_def]
   \\ qpat_x_assum ‘step_n _ _ = _’ mp_tac
-  \\ ntac 5 (rename [‘step_n nn’] \\ Cases_on ‘nn’ \\ fs []
+  \\ ntac 4 (rename [‘step_n nn’] \\ Cases_on ‘nn’ \\ fs []
              >- (rw [] \\ fs [is_halt_def])
-             \\ rewrite_tac [step_n_add,ADD1]
-             \\ simp [step,get_atoms_def,bad_thunk_update_def])
+             \\ rewrite_tac [step_n_add,ADD1] \\ simp [step,get_atoms_def])
+  \\ IF_CASES_TAC \\ gvs []
+  >- gvs [bad_thunk_update_def]
+  \\ ntac 1 (rename [‘step_n nn’] \\ Cases_on ‘nn’ \\ fs []
+             >- (rw [] \\ fs [is_halt_def])
+             \\ rewrite_tac [step_n_add,ADD1] \\ simp [step,get_atoms_def])
   \\ strip_tac \\ last_x_assum drule
   \\ strip_tac \\ qexists_tac ‘m’ \\ fs []
   \\ gvs [SNOC_APPEND,ADD1]
@@ -1364,8 +1374,8 @@ QED
 
 Theorem Letrec_split_EVERY:
   ∀xs delays funs.
-    Letrec_split vs xs = (delays, funs) ⇒
-    EVERY (λ(v,b,x). b = Letrec_imm vs x) delays
+    Letrec_split xs = (delays, funs) ⇒
+    EVERY (λ(v,b,x). b = Letrec_imm x) delays
 Proof
   Induct \\ fs [Letrec_split_def]
   \\ Cases \\ fs [Letrec_split_def]
@@ -1375,7 +1385,7 @@ QED
 
 Theorem Letrec_split_ALL_DISTINCT:
   ∀xs delays funs.
-    Letrec_split vs xs = (delays, funs) ∧ ALL_DISTINCT (MAP FST xs) ⇒
+    Letrec_split xs = (delays, funs) ∧ ALL_DISTINCT (MAP FST xs) ⇒
     (set (MAP FST delays)) UNION (set (MAP FST funs)) = set (MAP FST xs) ∧
     ALL_DISTINCT (MAP FST delays) ∧
     ALL_DISTINCT (MAP FST funs) ∧
@@ -1402,19 +1412,18 @@ Definition Letrec_store_def:
   Letrec_store env (v,b,y) =
     if ~b then ThunkMem NotEvaluated (Closure NONE env y) else
       case y of
-      | Var w   => ThunkMem Evaluated (THE (ALOOKUP env w))
       | Lam w e => ThunkMem Evaluated (Closure w env e)
       | _       => ThunkMem NotEvaluated (Closure NONE env y)
 End
 
 Theorem Letrec_store_thm:
   ∀delays ss env2 n.
-    EVERY (λ(v,b,x). b ⇔ Letrec_imm (MAP FST (sfns: (string # exp) list)) x) delays ∧
+    EVERY (λ(v,b,x). b ⇔ Letrec_imm x) delays ∧
     ALL_DISTINCT (MAP FST delays) ∧ is_halt (sr1,ss1,sk1) ∧
-    DISJOINT (set (MAP FST delays)) (set (MAP FST (funs: (string # exp) list))) ∧
+    DISJOINT (set (MAP FST delays)) (set (MAP FST (funs :(mlstring # exp) list))) ∧
     EVERY (λ(n,x). ~MEM n (MAP FST env1)) delays ∧
     EVERY (λn. ALOOKUP (env1 ++ make_let_env delays (LENGTH ss) env2) n ≠ NONE)
-      (MAP FST sfns) ∧
+      (MAP FST (sfns: (mlstring # exp) list)) ∧
     step_n n (Exp (env1 ++ make_let_env delays (LENGTH ss) env2)
                 (Lets (MAP update_delay delays) se),
               SOME (ss ++ MAP (λ(v,b,y).
@@ -1433,80 +1442,53 @@ Proof
   \\ pop_assum mp_tac
   \\ ntac 1 (rename [‘step_n nn’] \\ Cases_on ‘nn’
              >- (rw [] \\ fs [is_halt_def]) \\ fs []
-             \\ rewrite_tac [step_n_add,ADD1] \\ simp [step,get_atoms_def,bad_thunk_update_def,thunk_or_thunk_loc_def,
-                    store_assign_def,store_same_type_def])
+             \\ rewrite_tac [step_n_add,ADD1] \\ simp [step,get_atoms_def])
   \\ reverse IF_CASES_TAC
-  >- suspend "nonimm"
+  >-
+    (ntac 4 (rename [‘step_n nn’] \\ Cases_on ‘nn’
+             >- (rw [] \\ fs [is_halt_def]) \\ fs []
+             \\ rewrite_tac [step_n_add,ADD1] \\ simp [step,get_atoms_def])
+     \\ fs [ALOOKUP_APPEND,GSYM ALOOKUP_NONE,ALOOKUP_make_let_env]
+     \\ ntac 1 (rename [‘step_n nn’] \\ Cases_on ‘nn’
+                >- (rw [] \\ fs [is_halt_def]) \\ fs []
+                \\ rewrite_tac [step_n_add,ADD1] \\ simp [step,get_atoms_def])
+     \\ gvs [oEL_THM,EL_APPEND2]
+     \\ simp [bad_thunk_update_def, store_assign_def, store_same_type_def,
+              EL_APPEND]
+     \\ ntac 1 (rename [‘step_n nn’] \\ Cases_on ‘nn’
+                >- (rw [] \\ fs [is_halt_def]) \\ fs []
+                \\ rewrite_tac [step_n_add,ADD1] \\ simp [step,get_atoms_def])
+     \\ gvs [ADD1,LUPDATE_DEF]
+     \\ qmatch_goalsub_abbrev_tac ‘ss ++ s1::_’
+     \\ strip_tac \\ last_x_assum $ qspec_then ‘ss ++ [s1]’ mp_tac
+     \\ gvs [] \\ simp_tac std_ss [GSYM APPEND_ASSOC,APPEND]
+     \\ disch_then $ drule_at $ Pos last
+     \\ impl_tac >- fs []
+     \\ strip_tac \\ qexists_tac ‘k’ \\ fs [Letrec_store_def])
   \\ Cases_on ‘∃v3 e3. h2 = Lam v3 e3’ \\ gvs []
-  >- suspend "lam"
-  \\ suspend "other"
-QED
-
-Resume Letrec_store_thm[nonimm]:
- ntac 4 (rename [‘step_n nn’] \\ Cases_on ‘nn’
+  >-
+    (ntac 4 (rename [‘step_n nn’] \\ Cases_on ‘nn’
              >- (rw [] \\ fs [is_halt_def]) \\ fs []
-             \\ rewrite_tac [step_n_add,ADD1] \\ simp [step,get_atoms_def,bad_thunk_update_def,thunk_or_thunk_loc_def,
-                    store_assign_def,store_same_type_def])
+             \\ rewrite_tac [step_n_add,ADD1] \\ simp [step,get_atoms_def])
      \\ fs [ALOOKUP_APPEND,GSYM ALOOKUP_NONE,ALOOKUP_make_let_env]
      \\ ntac 1 (rename [‘step_n nn’] \\ Cases_on ‘nn’
                 >- (rw [] \\ fs [is_halt_def]) \\ fs []
-                \\ rewrite_tac [step_n_add,ADD1] \\ simp [step,get_atoms_def,bad_thunk_update_def,thunk_or_thunk_loc_def,
-                    store_assign_def,store_same_type_def])
+                \\ rewrite_tac [step_n_add,ADD1] \\ simp [step,get_atoms_def])
      \\ gvs [oEL_THM,EL_APPEND2]
+     \\ simp [bad_thunk_update_def, thunk_or_thunk_loc_def, store_assign_def,
+              store_same_type_def, EL_APPEND]
      \\ ntac 1 (rename [‘step_n nn’] \\ Cases_on ‘nn’
                 >- (rw [] \\ fs [is_halt_def]) \\ fs []
-                \\ rewrite_tac [step_n_add,ADD1] \\ simp [step,get_atoms_def,bad_thunk_update_def,thunk_or_thunk_loc_def,
-                    store_assign_def,store_same_type_def])
+                \\ rewrite_tac [step_n_add,ADD1] \\ simp [step,get_atoms_def])
      \\ gvs [ADD1,LUPDATE_DEF]
      \\ qmatch_goalsub_abbrev_tac ‘ss ++ s1::_’
      \\ strip_tac \\ last_x_assum $ qspec_then ‘ss ++ [s1]’ mp_tac
      \\ gvs [] \\ simp_tac std_ss [GSYM APPEND_ASSOC,APPEND]
      \\ disch_then $ drule_at $ Pos last
      \\ impl_tac >- fs []
-     \\ strip_tac \\ qexists_tac ‘k’ \\ fs [Letrec_store_def]
+     \\ strip_tac \\ qexists_tac ‘k’ \\ fs [Letrec_store_def])
+  \\ Cases_on ‘h2’ \\ gvs [Letrec_imm_def]
 QED
-
-Resume Letrec_store_thm[lam]:
- ntac 1 (rename [‘step_n nn’] \\ Cases_on ‘nn’
-             >- (rw [] \\ fs [is_halt_def]) \\ fs []
-             \\ rewrite_tac [step_n_add,ADD1] \\ simp [step,get_atoms_def,bad_thunk_update_def,thunk_or_thunk_loc_def,
-                    store_assign_def,store_same_type_def])
-     \\ ntac 1 (rename [‘step_n nn’] \\ Cases_on ‘nn’
-             >- (rw [] \\ fs [is_halt_def]) \\ fs []
-             \\ rewrite_tac [step_n_add,ADD1] \\ simp [step,get_atoms_def,bad_thunk_update_def,thunk_or_thunk_loc_def,
-                    store_assign_def,store_same_type_def])
-     \\ ntac 1 (rename [‘step_n nn’] \\ Cases_on ‘nn’
-             >- (rw [] \\ fs [is_halt_def]) \\ fs []
-             \\ rewrite_tac [step_n_add,ADD1] \\ simp [step,get_atoms_def,bad_thunk_update_def,thunk_or_thunk_loc_def,
-                    store_assign_def,store_same_type_def])
-     \\ ntac 1 (rename [‘step_n nn’] \\ Cases_on ‘nn’
-             >- (rw [] \\ fs [is_halt_def]) \\ fs []
-             \\ rewrite_tac [step_n_add,ADD1] \\ simp [step,get_atoms_def,bad_thunk_update_def,thunk_or_thunk_loc_def,
-                    store_assign_def,store_same_type_def])
-     \\ fs [ALOOKUP_APPEND,GSYM ALOOKUP_NONE,ALOOKUP_make_let_env]
-     \\ ntac 1 (rename [‘step_n nn’] \\ Cases_on ‘nn’
-                >- (rw [] \\ fs [is_halt_def]) \\ fs []
-                \\ rewrite_tac [step_n_add,ADD1] \\ simp [step,get_atoms_def,bad_thunk_update_def,thunk_or_thunk_loc_def,
-                    store_assign_def,store_same_type_def])
-     \\ gvs [oEL_THM,EL_APPEND2]
-     \\ ntac 1 (rename [‘step_n nn’] \\ Cases_on ‘nn’
-                >- (rw [] \\ fs [is_halt_def]) \\ fs []
-                \\ rewrite_tac [step_n_add,ADD1] \\ simp [step,get_atoms_def,bad_thunk_update_def,thunk_or_thunk_loc_def,
-                    store_assign_def,store_same_type_def])
-     \\ gvs [ADD1,LUPDATE_DEF]
-     \\ qmatch_goalsub_abbrev_tac ‘ss ++ s1::_’
-     \\ strip_tac \\ last_x_assum $ qspec_then ‘ss ++ [s1]’ mp_tac
-     \\ gvs [] \\ simp_tac std_ss [GSYM APPEND_ASSOC,APPEND]
-     \\ disch_then $ drule_at $ Pos last
-     \\ impl_tac >- fs []
-     \\ strip_tac \\ qexists_tac ‘k’ \\ fs [Letrec_store_def]
-QED
-
-Resume Letrec_store_thm[other]:
-  Cases_on ‘h2’ \\ gvs [Letrec_imm_def]
-QED
-
-Finalise Letrec_store_thm;
 
 Theorem step_n_unwind[local]:
   step_n (m+1) s = x ∧ n = m + 1 ⇒ step_n n s = x
@@ -1516,12 +1498,12 @@ QED
 
 Theorem Letrec_store_forward:
   ∀delays ss env2 n k.
-    EVERY (λ(v,b,x). b ⇔ Letrec_imm (MAP FST (sfns: (string # exp) list)) x) delays ∧
+    EVERY (λ(v,b,x). b ⇔ Letrec_imm x) delays ∧
     ALL_DISTINCT (MAP FST delays) ∧ is_halt (sr1,ss1,sk1) ∧
-    DISJOINT (set (MAP FST delays)) (set (MAP FST (funs: (string # exp) list))) ∧
+    DISJOINT (set (MAP FST delays)) (set (MAP FST (funs :(mlstring # exp) list))) ∧
     EVERY (λ(n,x). ~MEM n (MAP FST env1)) delays ∧
     EVERY (λn. ALOOKUP (env1 ++ make_let_env delays (LENGTH ss) env2) n ≠ NONE)
-          (MAP FST sfns) ∧
+          (MAP FST (sfns: (mlstring # exp) list)) ∧
     (let env3 = env1 ++ make_let_env delays (LENGTH ss) env2 in
        step_n k (Exp env3 se, SOME (ss ++ MAP (Letrec_store env3) delays),sk) =
          (sr1,ss1,sk1)) ∧ n = k + 7 * LENGTH delays ⇒
@@ -1547,7 +1529,8 @@ Proof
     \\ ntac 1 (irule_at Any step_n_unwind
                \\ once_rewrite_tac [step_n_add] \\ fs [step,get_atoms_def])
     \\ gvs [oEL_THM,EL_APPEND2]
-    \\ simp [bad_thunk_update_def,store_assign_def,store_same_type_def,EL_APPEND]
+    \\ simp [bad_thunk_update_def, store_assign_def, store_same_type_def,
+             EL_APPEND]
     \\ ntac 1 (irule_at Any step_n_unwind
                \\ once_rewrite_tac [step_n_add] \\ fs [step,get_atoms_def])
     \\ gvs [ADD1,LUPDATE_DEF]
@@ -1566,8 +1549,8 @@ Proof
     \\ ntac 1 (irule_at Any step_n_unwind
                \\ once_rewrite_tac [step_n_add] \\ fs [step,get_atoms_def])
     \\ gvs [oEL_THM,EL_APPEND2]
-    \\ simp [bad_thunk_update_def,thunk_or_thunk_loc_def,store_assign_def,
-             store_same_type_def,EL_APPEND]
+    \\ simp [bad_thunk_update_def, thunk_or_thunk_loc_def, store_assign_def,
+             store_same_type_def, EL_APPEND]
     \\ ntac 1 (irule_at Any step_n_unwind
                \\ once_rewrite_tac [step_n_add] \\ fs [step,get_atoms_def])
     \\ gvs [ADD1,LUPDATE_DEF]
@@ -1632,9 +1615,9 @@ QED
 
 Theorem Letrec_split_compile_rel:
   ∀sfns tfns vs delays funs.
-    Letrec_split vs sfns = (delays,funs) ∧ MAP FST tfns = MAP FST sfns ∧
+    Letrec_split sfns = (delays,funs) ∧ MAP FST tfns = MAP FST sfns ∧
     LIST_REL letrec_rel (MAP SND tfns) (MAP SND sfns) ⇒
-    LIST_REL (λ(n,x) (m,b,y). n = m ∧  Letrec_imm vs y = b ∧
+    LIST_REL (λ(n,x) (m,b,y). n = m ∧  Letrec_imm y = b ∧
          ∃x'. x = Delay x' ∧ compile_rel x' y)
       (FILTER ((λx. is_Delay x) ∘ SND) tfns) delays
 Proof
@@ -1677,7 +1660,7 @@ QED
 
 Theorem Letrec_split_MAP_FST:
   ∀sfns delays funs.
-    Letrec_split vs sfns = (delays,funs) ⇒
+    Letrec_split sfns = (delays,funs) ⇒
     set (MAP FST sfns) = set (MAP FST funs) ∪ set (MAP FST delays)
 Proof
   Induct \\ fs [Letrec_split_def,FORALL_PROD]
@@ -1687,7 +1670,7 @@ QED
 
 Theorem Letrec_split_IMP_FILTER:
   ∀sfns delays funs tfns.
-    Letrec_split vs sfns = (delays,funs) ∧
+    Letrec_split sfns = (delays,funs) ∧
     LIST_REL letrec_rel (MAP SND tfns) (MAP SND sfns) ⇒
     funs = FILTER ((λx. is_Lam x) ∘ SND) sfns
 Proof
@@ -1749,7 +1732,7 @@ QED
 
 Theorem Letrec_split_FILTER:
   ∀sfns tfns delays funs vs f.
-    Letrec_split vs sfns = (delays,funs) ∧
+    Letrec_split sfns = (delays,funs) ∧
     MAP FST tfns = MAP FST sfns ∧
     LIST_REL letrec_rel (MAP SND tfns) (MAP SND sfns) ⇒
     MAPi (λi x. (FST x,ThunkLoc (f i))) delays =
@@ -1770,8 +1753,8 @@ Theorem state_rel_Letrec:
   MAP FST tfns = MAP FST sfns ∧
   ALL_DISTINCT (MAP FST sfns) ∧
   LIST_REL letrec_rel (MAP SND tfns) (MAP SND sfns) ∧
-  Letrec_split (MAP FST sfns) sfns = (delays,funs) ∧
-  EVERY (λ(v,b,x). b ⇔ Letrec_imm (MAP FST sfns) x) delays ∧
+  Letrec_split  sfns = (delays,funs) ∧
+  EVERY (λ(v,b,x). b ⇔ Letrec_imm x) delays ∧
   set (MAP FST delays) ∪ set (MAP FST funs) = set (MAP FST sfns) ∧
   ALL_DISTINCT (MAP FST delays) ∧
   ALL_DISTINCT (MAP FST funs) ∧
@@ -1890,7 +1873,7 @@ Proof
   \\ rename [‘compile_rel e1 e2’]
   \\ simp [dest_anyThunk_def]
   \\ simp [thunk_rel_def,dest_anyThunk_def]
-  \\ reverse (Cases_on ‘Letrec_imm (MAP FST sfns) e2’) \\ gvs []
+  \\ reverse (Cases_on ‘Letrec_imm  e2’) \\ gvs []
   >- fs [Letrec_store_def]
   \\ Cases_on ‘∃x1 x2. e2 = Lam x1 x2’
   >-
@@ -1921,7 +1904,9 @@ Proof
   \\ rewrite_tac [ADD_ASSOC,GSYM (EVAL “1+1+1+1+1:num”)]
   \\ ntac 5 (once_rewrite_tac [step_n_add])
   \\ PairCases_on ‘h’
-  \\ fs [some_alloc_thunk_def,Lets_def,step,get_atoms_def,bad_thunk_update_def]
+  \\ fs [some_alloc_thunk_def,Lets_def,step,get_atoms_def]
+  \\ IF_CASES_TAC \\ gvs [bad_thunk_update_def]
+  \\ fs [some_alloc_thunk_def,Lets_def,step,get_atoms_def]
   \\ last_x_assum irule
   \\ fs [SNOC_APPEND,ADD1]
   \\ simp_tac std_ss [GSYM APPEND_ASSOC,APPEND]
@@ -2134,7 +2119,33 @@ Proof
       \\ ‘v1 ≠ thk’ by (CCONTR_TAC \\ gvs [])
       \\ imp_res_tac v_rel_thunk_IMP_oEL
       \\ gvs [oEL_THM])
-    >~ [‘BoxK’] >- suspend "boxk"
+    >~ [‘BoxK’] >-
+     (Cases_on ‘n’ \\ fs [ADD1,step'_n_add,step,step'_def,return'_def]
+      \\ irule_at Any step_n_unwind \\ fs [step_n_add,step]
+      \\ Cases_on ‘thunk_or_thunk_loc v1’ \\ gvs []
+      \\ drule_all thunk_or_thunk_loc_rel \\ strip_tac
+      \\ simp [bad_thunk_update_def]
+      \\ first_x_assum $ drule_at $ Pos $ el 2 \\ fs []
+      \\ drule_then drule state_rel_INL
+      \\ simp [oneline dest_anyThunk_def,AllCaseEqs(),oneline dest_Thunk_def]
+      \\ strip_tac
+      \\ disch_then $ drule_at Any
+      \\ simp [Once step_res_rel_cases, PULL_EXISTS]
+      \\ disch_then $ qspecl_then [‘sk’,‘ThunkLoc (LENGTH ss)’] mp_tac
+      \\ impl_tac >-
+       (irule_at Any v_rel_new_Thunk
+        \\ irule_at Any cont_rel_ext
+        \\ fs [state_rel_def] \\ imp_res_tac LIST_REL_LENGTH \\ fs [])
+      \\ strip_tac
+      \\ first_x_assum $ irule_at $ Pos hd \\ fs []
+      \\ full_simp_tac std_ss [GSYM APPEND_ASSOC]
+      \\ first_x_assum $ irule_at $ Pos hd \\ fs [SF SFY_ss]
+      \\ rpt gen_tac \\ strip_tac
+      \\ gvs [oEL_THM]
+      \\ first_x_assum $ qspecl_then [‘thk’,‘loc’] mp_tac
+      \\ gvs [EL_APPEND1,SNOC_APPEND,state_rel_def]
+      \\ imp_res_tac LIST_REL_LENGTH \\ gvs []
+      \\ gvs [EL_APPEND1,SNOC_APPEND,state_rel_def])
     >~ [‘LetK tenv n te’] >-
      (Cases_on ‘n’ \\ fs [ADD1,step'_n_add,step,step'_def,return'_def,return_def]
       \\ irule_at Any step_n_unwind \\ fs [step_n_add,step]
@@ -2392,8 +2403,8 @@ Proof
   \\ simp [GSYM PULL_EXISTS]
   \\ rewrite_tac [CONJ_ASSOC]
   \\ conj_tac
-  >-
-   (simp [EVERY_MEM,FORALL_PROD,MAP_MAP_o,combinTheory.o_DEF]
+  >- (
+    simp [EVERY_MEM,FORALL_PROD,MAP_MAP_o,combinTheory.o_DEF]
     \\ drule_all Letrec_split_ALL_DISTINCT \\ strip_tac
     \\ simp [LAMBDA_PROD,FST_INTRO]
     \\ conj_tac
@@ -2434,37 +2445,6 @@ Proof
   \\ first_x_assum $ irule_at $ Pos last \\ fs []
   \\ drule_all Letrec_split_ALL_DISTINCT \\ fs []
 QED
-
-Resume step_forward[boxk]:
- Cases_on ‘n’ \\ fs [ADD1,step'_n_add,step,step'_def,return'_def]
-      \\ irule_at Any step_n_unwind \\ fs [step_n_add,step]
-      \\ Cases_on ‘thunk_or_thunk_loc v1’ \\ gvs []
-      \\ drule_all thunk_or_thunk_loc_rel \\ strip_tac
-      \\ simp [bad_thunk_update_def]
-      \\ first_x_assum $ drule_at $ Pos $ el 2 \\ fs []
-      \\ drule_then drule state_rel_INL
-      \\ simp [oneline dest_anyThunk_def,AllCaseEqs(),oneline dest_Thunk_def]
-      \\ strip_tac
-      \\ disch_then $ drule_at Any
-      \\ simp [Once step_res_rel_cases, PULL_EXISTS]
-      \\ disch_then $ qspecl_then [‘sk’,‘ThunkLoc (LENGTH ss)’] mp_tac
-      \\ impl_tac >-
-       (irule_at Any v_rel_new_Thunk
-        \\ irule_at Any cont_rel_ext
-        \\ fs [state_rel_def] \\ imp_res_tac LIST_REL_LENGTH \\ fs [])
-      \\ strip_tac
-      \\ first_x_assum $ irule_at $ Pos hd \\ fs []
-      \\ full_simp_tac std_ss [GSYM APPEND_ASSOC]
-      \\ first_x_assum $ irule_at $ Pos hd \\ fs [SF SFY_ss]
-      \\ rpt gen_tac \\ strip_tac
-      \\ gvs [oEL_THM]
-      \\ first_x_assum $ qspecl_then [‘thk’,‘loc’] mp_tac
-      \\ gvs [EL_APPEND1,SNOC_APPEND,state_rel_def]
-      \\ imp_res_tac LIST_REL_LENGTH \\ gvs []
-      \\ gvs [EL_APPEND1,SNOC_APPEND,state_rel_def]
-QED
-
-Finalise step_forward;
 
 Theorem step_backward:
   ∀m zs p sr ss sk sr1 ss1 sk1 tr ts tk.
@@ -2603,7 +2583,26 @@ Proof
       \\ drule_all (state_rel_LUPDATE_anyThunk |> REWRITE_RULE [mk_rec_env_def])
       \\ fs [])
     >~ [‘BoxK’] >-
-     suspend "boxk"
+     (Q.REFINE_EXISTS_TAC ‘ck1+1’
+      \\ rewrite_tac [step_n_add,ADD1] \\ simp [step]
+      \\ qpat_x_assum ‘step_n _ _ = _’ mp_tac
+      \\ ntac 1 (rename [‘step_n nn’] \\ Cases_on ‘nn’
+                 >- (rw [] \\ fs [is_halt_def]) \\ fs []
+                 \\ rewrite_tac [step_n_add,ADD1] \\ simp [step,get_atoms_def])
+      \\ strip_tac
+      \\ IF_CASES_TAC \\ gvs [] >- (qexists ‘0’ \\ gvs [])
+      \\ drule_all thunk_or_thunk_loc_rel \\ strip_tac
+      \\ gvs [bad_thunk_update_def]
+      \\ first_x_assum irule
+      \\ first_x_assum $ irule_at Any \\ fs [ADD1]
+      \\ qexists_tac ‘zs’
+      \\ simp [step_res_rel_cases]
+      \\ irule_at Any v_rel_new_Thunk
+      \\ irule_at Any cont_rel_ext
+      \\ first_x_assum $ irule_at Any
+      \\ irule_at Any state_rel_INL \\ gvs []
+      \\ fs [state_rel_def] \\ imp_res_tac LIST_REL_LENGTH
+      \\ fs [dest_anyThunk_def])
     >~ [‘LetK tenv n te’] >-
      (Q.REFINE_EXISTS_TAC ‘ck1+1’
       \\ rewrite_tac [step_n_add,ADD1] \\ simp [step]
@@ -2759,7 +2758,25 @@ Proof
     \\ once_rewrite_tac [step_res_rel_cases] \\ fs []
     \\ rpt (first_assum $ irule_at $ Any \\ fs []))
   >~ [‘Delay te’] >-
-   suspend "delay"
+   (ntac 2
+     (simp [step]
+      \\ Cases_on ‘n’ \\ fs []
+      >- (rw [] \\ fs [is_halt_def])
+      \\ rewrite_tac [step_n_add,ADD1]
+      \\ simp [step]
+      \\ rename [‘step_n n’])
+    \\ IF_CASES_TAC \\ gvs [bad_thunk_update_def]
+    \\ strip_tac
+    \\ last_x_assum irule
+    \\ pop_assum $ irule_at Any \\ fs []
+    \\ qexists_tac ‘zs’ \\ fs []
+    \\ qexists_tac ‘p ++ [SOME (Thunk (INR (env1,te)))]’ \\ fs []
+    \\ once_rewrite_tac [step_res_rel_cases] \\ fs []
+    \\ irule_at Any v_rel_new_Thunk
+    \\ irule_at Any cont_rel_ext \\ simp []
+    \\ irule_at Any state_rel_INR \\ fs []
+    \\ fs [state_rel_def] \\ imp_res_tac LIST_REL_LENGTH \\ fs []
+    \\ gvs [dest_anyThunk_def])
   >~ [‘App op ys’] >-
    (fs [step,error_def]
     \\ imp_res_tac LIST_REL_LENGTH \\ fs []
@@ -2788,56 +2805,7 @@ Proof
     >- (qexists_tac ‘0’ \\ gvs [is_halt_def])
     \\ last_x_assum irule
     \\ rpt (last_x_assum $ irule_at Any \\ fs []))
-  \\ suspend "letrec"
-QED
-
-Resume step_backward[boxk]:
-Q.REFINE_EXISTS_TAC ‘ck1+1’
-      \\ rewrite_tac [step_n_add,ADD1] \\ simp [step]
-      \\ qpat_x_assum ‘step_n _ _ = _’ mp_tac
-      \\ ntac 1 (rename [‘step_n nn’] \\ Cases_on ‘nn’
-                 >- (rw [] \\ fs [is_halt_def]) \\ fs []
-                 \\ rewrite_tac [step_n_add,ADD1] \\ simp [step,get_atoms_def])
-      \\ strip_tac
-      \\ IF_CASES_TAC \\ gvs [] >- (qexists ‘0’ \\ gvs [])
-      \\ drule_all thunk_or_thunk_loc_rel \\ strip_tac
-      \\ gvs [bad_thunk_update_def]
-      \\ first_x_assum irule
-      \\ first_x_assum $ irule_at Any \\ fs [ADD1]
-      \\ qexists_tac ‘zs’
-      \\ simp [step_res_rel_cases]
-      \\ irule_at Any v_rel_new_Thunk
-      \\ irule_at Any cont_rel_ext
-      \\ first_x_assum $ irule_at Any
-      \\ irule_at Any state_rel_INL \\ gvs []
-      \\ fs [state_rel_def] \\ imp_res_tac LIST_REL_LENGTH
-      \\ fs [dest_anyThunk_def]
-QED
-
-Resume step_backward[delay]:
-ntac 2
-     (simp [step]
-      \\ Cases_on ‘n’ \\ fs []
-      >- (rw [] \\ fs [is_halt_def])
-      \\ rewrite_tac [step_n_add,ADD1]
-      \\ simp [step]
-      \\ rename [‘step_n n’])
-    \\ IF_CASES_TAC \\ gvs [bad_thunk_update_def]
-    \\ strip_tac
-    \\ last_x_assum irule
-    \\ pop_assum $ irule_at Any \\ fs []
-    \\ qexists_tac ‘zs’ \\ fs []
-    \\ qexists_tac ‘p ++ [SOME (Thunk (INR (env1,te)))]’ \\ fs []
-    \\ once_rewrite_tac [step_res_rel_cases] \\ fs []
-    \\ irule_at Any v_rel_new_Thunk
-    \\ irule_at Any cont_rel_ext \\ simp []
-    \\ irule_at Any state_rel_INR \\ fs []
-    \\ fs [state_rel_def] \\ imp_res_tac LIST_REL_LENGTH \\ fs []
-    \\ gvs [dest_anyThunk_def]
-QED
-
-Resume step_backward[letrec]:
-rename [‘Letrec tfns te’]
+  \\ rename [‘Letrec tfns te’]
   \\ rewrite_tac [GSYM step_n_add,ADD1] \\ gvs []
   \\ simp [comp_Letrec_def] \\ pairarg_tac \\ gvs []
   \\ strip_tac
@@ -2846,28 +2814,24 @@ rename [‘Letrec tfns te’]
   \\ pop_assum mp_tac
   \\ Cases_on ‘m’
   >- (gvs [] \\ rw [] \\ gvs [is_halt_def])
-  \\ suspend "letrec_suc"
-QED
-
-Resume step_backward[letrec_suc]:
-simp [step_n_add,step,ADD1]
+  \\ simp [step_n_add,step,ADD1]
   \\ gvs [ADD1]
   \\ imp_res_tac Letrec_split_EVERY
   \\ drule_all Letrec_split_ALL_DISTINCT \\ strip_tac
   \\ fs [] \\ strip_tac
-  \\ suspend "letrec_main"
-QED
-
-Resume step_backward[letrec_main]:
-drule_at (Pos last) Letrec_store_thm
+  \\ drule_at (Pos last) Letrec_store_thm
   \\ simp []
   \\ rpt (disch_then drule)
-  \\ suspend "letrec_after"
-QED
-
-Resume step_backward[letrec_after]:
-impl_tac
-  >- suspend "letrec_cond"
+  \\ disch_then $ qspec_then `sfns` mp_tac \\ gvs []
+  \\ impl_tac
+  >-
+   (simp [EVERY_LAM]
+    \\ fs [ALOOKUP_NONE,MAP_MAP_o,combinTheory.o_DEF,LAMBDA_PROD,MEM_make_let_env]
+    \\ qpat_x_assum ‘_ = set (MAP _ _)’ (assume_tac o GSYM)
+    \\ simp [FST_INTRO]
+    \\ gvs [IN_DISJOINT,MEM_MAP,FORALL_PROD,EXTENSION,EVERY_MEM]
+    \\ gvs [FORALL_PROD,EXISTS_PROD]
+    \\ metis_tac [])
   \\ strip_tac
   \\ ‘k < n + 1’ by fs []
   \\ last_x_assum drule
@@ -2882,18 +2846,6 @@ impl_tac
   \\ irule (state_rel_Letrec |> REWRITE_RULE [mk_rec_env_def]) \\ fs []
   \\ first_x_assum $ irule_at $ Pos last \\ fs []
 QED
-
-Resume step_backward[letrec_cond]:
-  simp [EVERY_LAM]
-  \\ fs [ALOOKUP_NONE,MAP_MAP_o,combinTheory.o_DEF,LAMBDA_PROD,MEM_make_let_env]
-  \\ qpat_x_assum ‘_ = set (MAP _ _)’ (assume_tac o GSYM)
-  \\ simp [FST_INTRO]
-  \\ gvs [IN_DISJOINT,MEM_MAP,FORALL_PROD,EXTENSION,EVERY_MEM]
-  \\ gvs [FORALL_PROD,EXISTS_PROD]
-  \\ metis_tac []
-QED
-
-Finalise step_backward;
 
 (* step_until_halt *)
 

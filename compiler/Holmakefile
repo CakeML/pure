@@ -4,4 +4,5 @@ INCLUDES = ../typing \
            backend/languages \
            backend/passes \
            $(CAKEMLDIR)/compiler/parsing \
+           $(CAKEMLDIR)/basis/pure \
            $(HOLDIR)/examples/bootstrap

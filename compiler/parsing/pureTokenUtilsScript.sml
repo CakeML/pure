@@ -38,7 +38,6 @@ Definition lcname_def:
     od = SOME ()
 End
 
-
 Definition lcname_tok_def:
   lcname_tok tk <=>
   do

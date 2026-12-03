@@ -1,14 +1,14 @@
 
 Theory pure_value
 Ancestors
-  arithmetic list string alist option ltree llist quotient_llist
+  arithmetic list mlstring alist option ltree llist quotient_llist
   pure_config pure_exp pure_misc
 Libs
   term_tactic
 
 Datatype:
   v_prefix = Atom' lit
-           | Constructor' string
+           | Constructor' mlstring
            | Closure' vname exp
            | Diverge'
            | Error'
@@ -346,8 +346,8 @@ QED
 Theorem datatype_v:
   DATATYPE ((v
              (Atom : pure_config$lit -> v)
-             (Constructor : string -> v list -> v)
-             (Closure : string -> exp -> v)
+             (Constructor : mlstring -> v list -> v)
+             (Closure : mlstring -> exp -> v)
              (Diverge : v)
              (Error : v)) : bool)
 Proof
@@ -788,7 +788,7 @@ Proof
   Q.REFINE_EXISTS_TAC ‘SUC _’ >> rw[] >>
   pop_assum mp_tac >> Induct_on ‘vl’ >> rw[] >>
   res_tac >>
-  rename1 ‘MAP (λa. v_take m a)’ >>
+  rename1 ‘MAP (v_take m)’ >>
   qexists_tac ‘MAX n m’ >>
   rw[MAX_DEF,NOT_LESS]
   >- (imp_res_tac LESS_ADD >> gvs[v_take_add]) >>

@@ -520,7 +520,7 @@ Proof
   >- (
     CASE_TAC >> gvs[]
     >- (
-      qsuff_tac `get_atoms (MAP (λa. eval_wh_to (k − 1) a) ys) = NONE`
+      qsuff_tac `get_atoms (MAP (eval_wh_to (k − 1)) ys) = NONE`
       >- (rw[] >> qexists_tac `0` >> simp[]) >>
       gs [get_atoms_NONE_eq]
       \\ gvs [MEM_MAP, EVERY_MAP, EVERY_MEM, MEM_EL, PULL_EXISTS,
@@ -553,7 +553,7 @@ Proof
     >- (
       gvs[get_atoms_SOME_NONE_eq, EL_MAP] >>
       qsuff_tac
-        `∃ck. get_atoms (MAP (λa. eval_wh_to (ck + k − 1) a) ys) = SOME NONE`
+        `∃ck. get_atoms (MAP (eval_wh_to (ck + k − 1)) ys) = SOME NONE`
       >- (rw[] >> qexists_tac `ck` >> simp[]) >>
       simp[get_atoms_SOME_NONE_eq] >> csimp[] >>
       gvs [EVERY_MEM, EXISTS_MAP, EXISTS_MEM, MEM_EL, PULL_EXISTS,
@@ -569,7 +569,7 @@ Proof
     ) >>
     rename1 `SOME (SOME as)` >>
     qsuff_tac
-      `∃ck. get_atoms (MAP (λa. eval_wh_to (ck + k − 1) a) ys) = SOME (SOME as)`
+      `∃ck. get_atoms (MAP (eval_wh_to (ck + k − 1)) ys) = SOME (SOME as)`
     >- (
       rw[]
       \\ qexists_tac `ck` \\ simp[]

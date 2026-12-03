@@ -3,7 +3,7 @@
  *)
 Theory state_to_cake
 Ancestors
-  string option sum pair list alist rich_list arithmetic
+  mlstring option sum pair list alist rich_list arithmetic
   pure_misc pure_config
   pure_typing state_cexp semanticPrimitives pure_comp_conf
 Libs
@@ -13,10 +13,11 @@ Libs
 
 Overload capp = ``λce1 ce2. ast$App Opapp [ce1; ce2]``;
 Overload int  = ``λi. ast$Lit $ IntLit i``;
-Overload clet = ``λs e1 e2. ast$Let (SOME (implode s)) e1 e2``;
+Overload clet = ``λs e1 e2. ast$Let (SOME s) e1 e2``;
 Overload ifeq = ``λ(a,b) e1 e2. ast$If (App Equality [a;b]) e1 e2``;
-Overload iflt = ``λ(a,b) e1 e2. ast$If (App (Test (Compare Lt) IntT) [a;b]) e1 e2``
-Overload var  = ``λs. ast$Ident $ Short (implode s)``;
+Overload iflt = ``λ(a,b) e1 e2.
+                    ast$If (App (Test (Compare Lt) IntT) [a;b]) e1 e2``
+Overload var  = ``λs. ast$Ident $ Short s``;
 Overload tt = ``Con (SOME $ Short $ «True») []``;
 Overload ff = ``Con (SOME $ Short $ «False») []``;
 
@@ -24,13 +25,15 @@ Overload ff = ``Con (SOME $ Short $ «False») []``;
   if v2 = 0 then 0 else Divide v1 v2
 *)
 Overload div =
-  ``ifeq (var "v2", int 0) (int 0) (App (Arith Div IntT) [var "v1"; var "v2"])``;
+  ``ifeq (var «v2», int 0) (int 0)
+         (App (Arith (Div RoundDown) IntT) [var «v1»; var «v2»])``;
 
 (*
-  if v2 = 0 then 0 else Modulo v1 v2
+  if v2 = 0 then 0 else Mod v1 v2
 *)
 Overload mod =
-  ``ifeq (var "v2", int 0) (int 0) (App (Arith Mod IntT) [var "v1"; var "v2"])``;
+  ``ifeq (var «v2», int 0) (int 0)
+         (App (Arith (Mod RoundDown) IntT) [var «v1»; var «v2»])``;
 
 (*
   if v2 < 0 then -1 else
@@ -38,10 +41,10 @@ Overload mod =
     if v2 < strlen then Ord (Strsub v1 v2) else -1
 *)
 Overload elem_str =
-  ``iflt (var "v2", int 0) (int (-1)) $
-    clet "strlen" (App Strlen [var "v1"]) $
-    iflt (var "v2", var "strlen")
-      (App (FromTo CharT IntT) [App Strsub [var "v1"; var "v2"]])
+  ``iflt (var «v2», int 0) (int (-1)) $
+    clet «strlen» (App Strlen [var «v1»]) $
+    iflt (var «v2», var «strlen»)
+      (App (FromTo CharT IntT) [App Strsub [var «v1»; var «v2»]])
       (int (-1))``
 
 (*
@@ -53,12 +56,12 @@ Overload elem_str =
 Definition char_list_exp_def:
   char_list_exp = [
     «char_list», «l»,
-      Mat (var "l") [
+      Mat (var «l») [
         (Pcon (SOME (Short «[]»)) [], Con (SOME (Short «[]»)) []);
         (Pcon (SOME (Short «::»)) [Pvar «h»; Pvar «t»],
           Con (SOME (Short «::»)) [
-            App (FromTo IntT CharT) [App (Arith Mod IntT) [var "h"; int 256]];
-            (capp (var "char_list") (var "t")) ])
+            App (FromTo IntT CharT) [App (Arith (Mod RoundDown) IntT) [var «h»; int 256]];
+            (capp (var «char_list») (var «t»)) ])
         ]
     ]
 End
@@ -71,10 +74,11 @@ End
     else ""
 *)
 Overload substring2 =
-  ``clet "strlen" (App Strlen [var "v1"]) $
-    clet "off" (iflt (var "v2", int 0) (int 0) (var "v2")) $
-    iflt (var "off", var "strlen")
-      (App CopyStrStr [var "v1"; var "off"; App (Arith Sub IntT) [var "strlen"; var "off"]])
+  ``clet «strlen» (App Strlen [var «v1»]) $
+    clet «off» (iflt (var «v2», int 0) (int 0) (var «v2»)) $
+    iflt (var «off», var «strlen»)
+      (App CopyStrStr [var «v1»; var «off»;
+                       App (Arith Sub IntT) [var «strlen»; var «off»]])
       (Lit $ StrLit «»)``;
 
 (*
@@ -89,19 +93,20 @@ Overload substring2 =
       else ""
 *)
 Overload substring3 =
-  ``iflt (var "l", int 0) (Lit $ StrLit «») $
-    clet "strlen" (App Strlen [var "s"]) $
-    clet "off" (iflt (var "i", int 0) (int 0) (var "i")) $
-    iflt (var "off", var "strlen") (
-      clet "off_l" (App (Arith Add IntT) [var "off"; var "l"]) $
-      clet "end" (iflt (var "off_l", var "strlen") (var "off_l") (var "strlen")) $
-      App CopyStrStr [var "s"; var "off"; App (Arith Sub IntT) [var "end"; var "off"]])
+  ``iflt (var «l», int 0) (Lit $ StrLit «») $
+    clet «strlen» (App Strlen [var «s»]) $
+    clet «off» (iflt (var «i», int 0) (int 0) (var «i»)) $
+    iflt (var «off», var «strlen») (
+      clet «off_l» (App (Arith Add IntT) [var «off»; var «l»]) $
+      clet «end» (iflt (var «off_l», var «strlen») (var «off_l») (var «strlen»)) $
+      App CopyStrStr [var «s»; var «off»;
+                      App (Arith Sub IntT) [var «end»; var «off»]])
       (Lit $ StrLit «»)``;
 
 Definition strle_def:
   strle (n : num) s1 s2 len1 len2 =
     if len1 ≤ n then T else if len2 ≤ n then F else
-    let o1 = ORD (EL n s1); o2 = ORD (EL n s2) in
+    let o1 = ORD (strsub s1 n); o2 = ORD (strsub s2 n) in
     if o1 < o2 then T
     else if o1 = o2 then strle (n + 1) s1 s2 len1 len2
     else F
@@ -113,42 +118,43 @@ Definition strle_exp_def:
   strle_exp = [
     «strle», «n»,
       Fun «s1» $ Fun «s2» $ Fun «len1» $ Fun «len2» $
-      If (App (Test (Compare Leq) IntT) [var "len1"; var "n"]) tt $
-      If (App (Test (Compare Leq) IntT) [var "len2"; var "n"]) ff $
-      clet "o1" (App (FromTo CharT IntT) [App Strsub [var "s1"; var "n"]]) $
-      clet "o2" (ast$App (FromTo CharT IntT) [App Strsub [var "s2"; var "n"]]) $
-      iflt (var "o1", var "o2") tt $
-      ifeq (var "o1", var "o2")
-        (capp (capp (capp (capp (capp (var "strle") (App (Arith Add IntT) [var "n"; int 1]))
-          (var "s1")) (var "s2")) (var "len1")) (var "len2"))
-
+      If (App (Test (Compare Leq) IntT) [var «len1»; var «n»]) tt $
+      If (App (Test (Compare Leq) IntT) [var «len2»; var «n»]) ff $
+      clet «o1» (App (FromTo CharT IntT) [App Strsub [var «s1»; var «n»]]) $
+      clet «o2» (ast$App (FromTo CharT IntT) [App Strsub [var «s2»; var «n»]]) $
+      iflt (var «o1», var «o2») tt $
+      ifeq (var «o1», var «o2»)
+        (capp (capp (capp (capp (capp
+            (var «strle») (App (Arith Add IntT) [var «n»; int 1]))
+          (var «s1»)) (var «s2»)) (var «len1»)) (var «len2»))
         ff]
 End
 
+
 (* strle 0 v1 v2 *)
 Overload strleq =
-  ``clet "len1" (App Strlen [var "v1"]) $ clet "len2" (App Strlen [var "v2"]) $
-    capp (capp (capp (capp (capp (var "strle") (int 0))
-      (var "v1")) (var "v2")) (var "len1")) (var "len2")``;
+  ``clet «len1» (App Strlen [var «v1»]) $ clet «len2» (App Strlen [var «v2»]) $
+    capp (capp (capp (capp (capp (var «strle») (int 0))
+      (var «v1»)) (var «v2»)) (var «len1»)) (var «len2»)``;
 
 (* if v1 = v2 then F else strleq v1 v2 *)
-Overload strlt = ``ifeq (var "v1", var "v2") ff strleq``;
+Overload strlt = ``ifeq (var «v1», var «v2») ff strleq``;
 
 (* if strleq v1 v2 then F else T *)
 Overload strgt = ``If strleq ff tt``;
 
 (* strle 0 v2 v1 *)
 Overload strgeq =
-  ``clet "len1" (App Strlen [var "v1"]) $ clet "len2" (App Strlen [var "v2"]) $
-    capp (capp (capp (capp (capp (var "strle") (int 0))
-      (var "v2")) (var "v1")) (var "len2")) (var "len1")``;
+  ``clet «len1» (App Strlen [var «v1»]) $ clet «len2» (App Strlen [var «v2»]) $
+    capp (capp (capp (capp (capp (var «strle») (int 0))
+      (var «v2»)) (var «v1»)) (var «len2»)) (var «len1»)``;
 
 (*
   let len = (if v1 < 0 then 0 else v1) in Aalloc v1 v2
 *)
 Overload alloc =
-  ``clet "len" (iflt (var "v1", int 0) (int 0) (var "v1")) $
-    App Aalloc [var "len"; var "v2"]``;
+  ``clet «len» (iflt (var «v1», int 0) (int 0) (var «v1»)) $
+    App Aalloc [var «len»; var «v2»]``;
 
 (*
     let len0 = Int (ffi_array[0]) in
@@ -158,13 +164,16 @@ Overload alloc =
     CopyAw8Str ffi_array 2 len
 *)
 Overload ffi =
-  ``clet "len0" (App (FromTo (WordT W8) IntT) [(App Aw8sub_unsafe [var "ffi_array"; int 0])]) $
-    clet "len1" (App (FromTo (WordT W8) IntT) [(App Aw8sub_unsafe [var "ffi_array"; int 1])]) $
-    clet "len" (App (Arith Add IntT) [App (Arith Mul IntT) [var "len1"; int 256]; var "len0"]) $
-    clet "len" (
-      iflt (int &max_FFI_return_size, var "len")
-      (int &max_FFI_return_size) (var "len")) $
-    App CopyAw8Str [var "ffi_array"; int 2; var "len"]``;
+  ``clet «len0» (App (FromTo (WordT W8) IntT)
+                [(App Aw8sub_unsafe [var «ffi_array»; int 0])]) $
+    clet «len1» (App (FromTo (WordT W8) IntT)
+                [(App Aw8sub_unsafe [var «ffi_array»; int 1])]) $
+    clet «len» (App (Arith Add IntT)
+               [App (Arith Mul IntT) [var «len1»; int 256]; var «len0»]) $
+    clet «len» (
+      iflt (int &max_FFI_return_size, var «len»)
+      (int &max_FFI_return_size) (var «len»)) $
+    App CopyAw8Str [var «ffi_array»; int 2; var «len»]``;
 
 
 (********** Preamble **********)
@@ -224,13 +233,13 @@ Definition failure_def:
 End
 
 Definition cexp_var_prefix_def:
-  cexp_var_prefix cv = explode $ strcat (strlit "pure_") cv
+  cexp_var_prefix cv = strcat «pure_» cv
 End
 
 Definition cexp_pat_row_def:
   cexp_pat_row cn vs =
-    (if cn = strlit "" then Pcon NONE else Pcon (SOME $ Short cn))
-      (MAP (Pvar o implode o cexp_var_prefix) vs)
+    (if cn = «» then Pcon NONE else Pcon (SOME $ Short cn))
+      (MAP (Pvar o cexp_var_prefix) vs)
 End
 
 
@@ -283,7 +292,7 @@ Definition compile_op_def:
 End
 
 Definition compile_def:
-  compile (Var v : cexp) = Var (Short (implode (cexp_var_prefix v))) ∧
+  compile (Var v : cexp) = Var (Short (cexp_var_prefix v)) ∧
 
   compile (App op es) = (
     let ces = MAP compile es in
@@ -291,20 +300,20 @@ Definition compile_def:
     | CakeOp cop => App cop ces
     | TwoArgs impl => (
         case (oEL 0 ces, oEL 1 ces) of
-        | SOME ce1, SOME ce2 => clet "v2" ce2 $ clet "v1" ce1 $ impl
+        | SOME ce1, SOME ce2 => clet «v2» ce2 $ clet «v1» ce1 $ impl
         | _ => failure)
     | Other =>
         case op of
-        | AtomOp (Lit (Int i)) => ast$Lit (ast$IntLit i)
-        | AtomOp (Lit (Str s)) => ast$Lit (ast$StrLit (implode s))
+        | AtomOp (Lit (Int i)) => Lit (IntLit i)
+        | AtomOp (Lit (Str s)) => Lit (StrLit s)
         | AtomOp Concat => App Strcat [list_to_exp ces]
-        | AtomOp Implode => App Implode [capp (var "char_list") (list_to_exp ces)]
+        | AtomOp Implode => App Implode [capp (var «char_list») (list_to_exp ces)]
         | AtomOp Substring => (
             case (oEL 0 ces, oEL 1 ces, oEL 2 ces) of
             | SOME ce1, SOME ce2, SOME ce3 =>
-                clet "l" ce3 $ clet "i" ce2 $ clet "s" ce1 $ substring3
+                clet «l» ce3 $ clet «i» ce2 $ clet «s» ce1 $ substring3
             | SOME ce1, SOME ce2, NONE =>
-                clet "v2" ce2 $ clet "v1" ce1 $ substring2
+                clet «v2» ce2 $ clet «v1» ce1 $ substring2
             | _ => failure)
         | Cons cn => (if cn = «»
                       then Con NONE ces
@@ -312,32 +321,32 @@ Definition compile_def:
         | FFI ch  => (
             case oEL 0 ces of
             | SOME ce =>
-                clet "s" ce $ Let NONE
-                  (App (FFI ch) [var "s"; var "ffi_array"]) $ ffi
+                clet «s» ce $ Let NONE
+                  (App (FFI ch) [var «s»; var «ffi_array»]) $ ffi
             | NONE => failure)
         | _ => failure) ∧
 
-  compile (Lam (SOME x) e) = Fun (implode (cexp_var_prefix x)) (compile e) ∧
+  compile (Lam (SOME x) e) = Fun (cexp_var_prefix x) (compile e) ∧
 
   compile (Letrec funs e) = (
     let cfuns =
-      MAP (λ(v,x,e). implode (cexp_var_prefix v), implode (cexp_var_prefix x), compile e) funs in
+      MAP (λ(v,x,e). cexp_var_prefix v, cexp_var_prefix x, compile e) funs in
     Letrec cfuns (compile e)) ∧
 
   compile (Let (SOME x) e1 e2) =
-    Let (SOME $ implode (cexp_var_prefix x)) (compile e1) (compile e2) ∧
+    Let (SOME $ cexp_var_prefix x) (compile e1) (compile e2) ∧
 
   compile (If e e1 e2) = If (compile e) (compile e1) (compile e2) ∧
 
   compile (Case v css d) = (
     let ccss = MAP (λ(cn,vs,e). cexp_pat_row cn vs, compile e) css in
     let d_case = (case d of NONE => [] | SOME (_,e) => [(Pany, compile e)]) in
-    Mat (Var (Short (implode (cexp_var_prefix v)))) (ccss ++ d_case)) ∧
+    Mat (Var (Short (cexp_var_prefix v))) (ccss ++ d_case)) ∧
 
   compile (Raise e) = Raise (compile e) ∧
 
   compile (Handle e1 x e2) =
-    Handle (compile e1) [(Pvar $ implode (cexp_var_prefix x), compile e2)] ∧
+    Handle (compile e1) [(Pvar $ cexp_var_prefix x, compile e2)] ∧
 
   compile _ = failure
 Termination

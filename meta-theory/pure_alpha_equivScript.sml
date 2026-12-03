@@ -3,7 +3,7 @@
 *)
 Theory pure_alpha_equiv
 Ancestors
-  fixedPoint arithmetic list string alist option pair ltree llist
+  fixedPoint arithmetic list mlstring alist option pair ltree llist
   bag pred_set relation rich_list finite_map pure_exp pure_value
   pure_eval pure_eval_lemmas pure_exp_lemmas pure_limit
   pure_exp_rel pure_misc
@@ -554,24 +554,19 @@ Proof
   >- (
     IF_CASES_TAC >> gvs[perm_wh_def] >>
     gvs[subst_funs_eqvt, pure_miscTheory.PAIR_MAP_ALT]
+    )
+  >- (
+    Cases_on ‘p’ >> gvs[perm_wh_def] >> rw[] >>
+    gvs[LENGTH_EQ_NUM_compute, perm_wh_def] >>
+    simp[MAP_MAP_o, combinTheory.o_DEF, combinTheory.K_DEF] >>
+    EVERY_CASE_TAC >> gvs[perm_wh_def]
     ) >>
   TOP_CASE_TAC >> gvs[perm_wh_def]
-  >- (IF_CASES_TAC >> gvs[perm_wh_def, LENGTH_EQ_NUM_compute])
-  >- (CONV_TAC $ DEPTH_CONV ETA_CONV >> simp[])
-  >- (IF_CASES_TAC >> gvs[perm_wh_def, LENGTH_EQ_NUM_compute])
-  >- (IF_CASES_TAC >> gvs[perm_wh_def, LENGTH_EQ_NUM_compute])
-  >- (
-    simp[MAP_MAP_o, combinTheory.o_DEF] >> EVERY_CASE_TAC >> gvs[perm_wh_def]
-    )
-  >- (
-    IF_CASES_TAC >> gvs[LENGTH_EQ_NUM_compute, perm_wh_def, MEM_MAP]
-    )
   >- (
     IF_CASES_TAC >> gvs[perm_wh_def, LENGTH_EQ_NUM_compute] >>
     gvs[DISJ_IMP_THM, FORALL_AND_THM] >> pop_assum $ assume_tac o GSYM >>
     EVERY_CASE_TAC >> gvs[perm_wh_def]
     )
-  >- (CONV_TAC $ DEPTH_CONV ETA_CONV >> simp[])
   >- (
     IF_CASES_TAC >> gvs[perm_wh_def, LENGTH_EQ_NUM_compute] >>
     gvs[DISJ_IMP_THM, FORALL_AND_THM] >> pop_assum $ assume_tac o GSYM >>
@@ -586,7 +581,7 @@ Proof
   >- (
     simp[MAP_MAP_o, combinTheory.o_DEF] >>
     qmatch_goalsub_abbrev_tac `MAP f xs` >>
-    qpat_abbrev_tac `g = λa. eval_wh_to _ (_ a)` >>
+    qpat_abbrev_tac `g = λa. f (_ a)` >>
     `MAP g xs = MAP (λa. perm_wh v1 v2 (f a)) xs` by (
       rw[MAP_EQ_f] >> unabbrev_all_tac >> gvs[] >>
       first_x_assum $ irule o GSYM >> goal_assum drule) >>
@@ -1794,8 +1789,8 @@ Proof
           match_mp_tac exp_alpha_perm_irrel >>
           gvs[IN_FRANGE_FLOOKUP,PULL_EXISTS,closed_def] >>
           res_tac >> gvs[]) >>
-      ‘∀g: string # exp -> exp. MAP (λx'. (perm1 x y (FST x'), g x')) f =
-                                MAP (λx'. (FST x'), g x') f’
+      ‘∀g: mlstring # exp -> exp. MAP (λx'. (perm1 x y (FST x'), g x')) f =
+                                  MAP (λx'. (FST x'), g x') f’
         by(rw[MAP_EQ_f] >> gvs[MEM_MAP] >> metis_tac[perm1_def]) >>
       pop_assum(Ho_Rewrite.ONCE_REWRITE_TAC o single) >>
       match_mp_tac exp_alpha_Letrec >>
@@ -3202,7 +3197,7 @@ Proof
   rewrite_tac[perm1_def] >> simp[] >>
   IF_CASES_TAC >> gvs[perm1_simps]
   >- (
-    `∀x:string. perm1 x x = I ∧ perm_exp x x = I` by (
+    `∀x:mlstring. perm1 x x = I ∧ perm_exp x x = I` by (
       rw[] >> irule EQ_EXT >> rw[perm1_simps, perm_exp_id]) >> gvs[] >>
     irule exp_alpha_Trans >>
     goal_assum drule >> fs[]
@@ -3359,23 +3354,23 @@ Proof
     simp[Once wh_alpha_cases] >> rw[]
     >- (irule exp_alpha_bind_all_closed' >> simp[fmap_rel_def])
     >- (
-      irule exp_alpha_Trans >> qexists_tac `bind1 s e2' e` >> rw[]
+      irule exp_alpha_Trans >> qexists_tac `bind1 m e2' e` >> rw[]
       >- (irule exp_alpha_bind_all_closed' >> simp[fmap_rel_def])
       >- (irule exp_alpha_bind_all_closed >> simp[])
       )
     >- (
-      irule exp_alpha_Trans >> qexists_tac `bind1 s e2' e` >> rw[]
+      irule exp_alpha_Trans >> qexists_tac `bind1 m e2' e` >> rw[]
       >- (irule exp_alpha_bind_all_closed' >> simp[fmap_rel_def]) >>
-      Cases_on `s = s'` >> gvs[perm_exp_id]
+      Cases_on `m = m'` >> gvs[perm_exp_id]
       >- (irule exp_alpha_bind_all_closed >> simp[exp_alpha_refl]) >>
       drule exp_alpha_bind_closed >>
-      disch_then (qspecl_then [`FEMPTY |+ (s,e2')`,`e`] assume_tac) >> gvs[] >>
+      disch_then (qspecl_then [`FEMPTY |+ (m,e2')`,`e`] assume_tac) >> gvs[] >>
       gvs[FUPDATE_perm_keys, perm1_def] >>
       irule exp_alpha_Trans >>
       goal_assum drule >>
       irule exp_alpha_bind_all_closed >>
       irule exp_alpha_perm_closed_sym >>
-      qexists_tac `s` >> qexists_tac `s'` >>
+      qexists_tac `m` >> qexists_tac `m'` >>
       simp[perm_exp_cancel]
       )
     )

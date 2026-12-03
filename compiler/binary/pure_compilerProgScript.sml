@@ -9,6 +9,9 @@ Libs
 
 val _ = translation_extends "pure_frontendProg";
 
+(* MEM is x IN set l in HOL master; translate it as MEMBER *)
+val _ = use_mem_intro := true;
+
 val _ = (max_print_depth := 30);
 
 val res = translate pure_inferenceTheory.to_option_def;
@@ -29,7 +32,7 @@ Definition main_function_def:
     | INR err_msg => err_msg
     | INL c =>
       case pure_compiler$compile c (explode s) of
-      | NONE => strlit "ERROR"
+      | NONE => «ERROR»
       | SOME s => implode s
 End
 

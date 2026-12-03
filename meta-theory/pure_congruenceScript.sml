@@ -4,7 +4,7 @@
 *)
 Theory pure_congruence
 Ancestors
-  fixedPoint arithmetic list string alist option pair ltree llist
+  fixedPoint arithmetic list mlstring alist option pair ltree llist
   bag pred_set relation rich_list finite_map pure_exp pure_value
   pure_eval pure_eval_lemmas pure_exp_lemmas pure_limit
   pure_exp_rel pure_alpha_equiv pure_misc
@@ -1370,7 +1370,8 @@ Proof
       strip_tac >>
       `eval_wh_to (k - 1) x1 = wh_True` by (
         rgs[eval_wh_eq] >>
-        qspecl_then [`k''`,`k - 1`,`x1`] assume_tac (GEN_ALL eval_wh_to_agree) >>
+        qmatch_asmsub_rename_tac ‘eval_wh_to kt x1 = wh_True’ >>
+        qspecl_then [`kt`,`k - 1`,`x1`] assume_tac (GEN_ALL eval_wh_to_agree) >>
         rgs[]) >>
       simp[] >> ntac 5 strip_tac >>
       last_x_assum drule >> disch_then drule >> simp[] >>
@@ -1448,7 +1449,8 @@ Proof
       strip_tac >>
       `eval_wh_to (k - 1) x1 = wh_False` by (
         rgs[eval_wh_eq] >>
-        qspecl_then [`k''`,`k - 1`,`x1`] assume_tac (GEN_ALL eval_wh_to_agree) >>
+        qmatch_asmsub_rename_tac ‘eval_wh_to kt x1 = wh_False’ >>
+        qspecl_then [`kt`,`k - 1`,`x1`] assume_tac (GEN_ALL eval_wh_to_agree) >>
         rgs[]) >>
       simp[] >> ntac 5 strip_tac >>
       last_x_assum drule >> disch_then drule >> simp[] >> strip_tac >>
@@ -1649,13 +1651,9 @@ Proof
       \\ gs [EVERY_MEM, EXISTS_MEM]
       \\ Cases_on ‘xs’ \\ gvs [SF DNF_ss]
       \\ Cases_on ‘eval_op a []’ \\ gvs [pure_configTheory.eval_op_SOME]) >>
-    Cases_on `get_atoms (MAP (λa. eval_wh_to (k − 1) a) xs)` >> gvs[] >>
+    Cases_on `get_atoms (MAP (eval_wh_to (k − 1)) xs)` >> gvs[] >>
     drule get_atoms_eval_wh_SOME >> strip_tac >> gvs[] >>
-    CASE_TAC >> gvs[] >>
-    `x' = x` by (
-      ntac 2 $ pop_assum mp_tac >>
-      CONV_TAC $ DEPTH_CONV ETA_CONV >> simp[]) >>
-    VAR_EQ_TAC >> reverse $ CASE_TAC >> gvs[]
+    reverse $ CASE_TAC >> gvs[]
     >- (
       qsuff_tac `get_atoms (MAP eval_wh es') = SOME (SOME x')`
       >- (strip_tac >> gvs[] >> EVERY_CASE_TAC >> gvs[]) >>
@@ -1717,8 +1715,9 @@ Proof
      eval_wh x2 ≠ wh_Diverge` by (
       simp[eval_wh_eq] >> rw[]
       >- (
-        Cases_on `eval_wh_to k' x1 = wh_Diverge` >> simp[] >>
-        qspecl_then [`k'`,`k - 1`] mp_tac $ GEN_ALL eval_wh_to_agree >> simp[]
+        qmatch_goalsub_rename_tac ‘eval_wh_to kt x1’ >>
+        Cases_on `eval_wh_to kt x1 = wh_Diverge` >> simp[] >>
+        qspecl_then [`kt`,`k - 1`] mp_tac $ GEN_ALL eval_wh_to_agree >> simp[]
         )
       >- goal_assum drule
       >- goal_assum drule
@@ -2037,8 +2036,8 @@ Proof
     THEN1 metis_tac []
     THEN1 metis_tac []
     \\ qmatch_goalsub_abbrev_tac ‘open_bisimilarity b vars1’
-    \\ ‘BIGUNION (set (MAP (λe. freevars e) es)) SUBSET vars1 ∧
-        BIGUNION (set (MAP (λe. freevars e) es')) SUBSET vars1’ by
+    \\ ‘BIGUNION (set (MAP freevars es)) SUBSET vars1 ∧
+        BIGUNION (set (MAP freevars es')) SUBSET vars1’ by
            fs [Abbr‘vars1’]
     \\ pop_assum mp_tac
     \\ pop_assum mp_tac
@@ -2737,7 +2736,7 @@ Proof
   pop_assum irule >>
   ‘∀f. FLOOKUP f n = SOME v ⇒ v ∈ FRANGE f’ by (rw [FRANGE_FLOOKUP] >> pop_assum $ irule_at Any) >>
   pop_assum $ dxrule_then assume_tac >>
-  ‘∀(f : string |-> exp) l v. v ∈ FRANGE (f |++ l) ⇒ v ∈ FRANGE f ∪ set (MAP SND l)’
+  ‘∀(f :mlstring |-> exp) l v. v ∈ FRANGE (f |++ l) ⇒ v ∈ FRANGE f ∪ set (MAP SND l)’
     by (rpt strip_tac >> irule $ iffLR SUBSET_DEF >> irule_at Any FRANGE_FUPDATE_LIST_SUBSET >> fs []) >>
   pop_assum $ dxrule_then assume_tac >>
   gvs [FRANGE_FEMPTY, MEM_EL, EL_MAP, closed_def] >>
@@ -2852,7 +2851,7 @@ Theorem Proj_Cons:
   (Proj s (LENGTH xs) (Cons s (xs ++ y::ys)) ≅? y) b
 Proof
   irule eval_wh_IMP_exp_eq \\ rw [subst_def,eval_wh_thm]
-  \\ ‘LENGTH xs = LENGTH (MAP (λa. subst f a) xs)’ by fs []
+  \\ ‘LENGTH xs = LENGTH (MAP (subst f) xs)’ by fs []
   \\ pop_assum (rewrite_tac o single)
   \\ simp_tac std_ss [EL_LENGTH_APPEND,NULL,HD]
 QED

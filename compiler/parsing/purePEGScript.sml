@@ -4,7 +4,7 @@ Ancestors
   pureTokenUtils grammar pure_lexer_impl[qualified]
   ispegexec pureNT
 Libs
-  stringLib[qualified]
+  stringLib[qualified] finite_mapSyntax
 
 Definition sumID_def[simp]:
   sumID (INL x) = x ∧ sumID (INR y) = y
