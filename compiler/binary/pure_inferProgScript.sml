@@ -9,6 +9,7 @@ Libs
 
 val _ = translation_extends "pure_parseProg";
 
+
 (* MEM is x IN set l in HOL master; translate it as MEMBER *)
 val _ = use_mem_intro := true;
 
@@ -89,61 +90,39 @@ Proof
   \\ metis_tac []
 QED
 
-val r = translate_no_ind (def_of_const “isubst” |> RW [LLOOKUP_INTRO]);
+val r = cml_trans_pre "isubst_pre" (def_of_const “isubst” |> RW [LLOOKUP_INTRO]);
 
-Theorem isubst_ind[local]:
-  isubst_ind
-Proof
-  once_rewrite_tac [fetch "-" "isubst_ind_def"]
-  >> rpt gen_tac
-  >> rpt (disch_then strip_assume_tac)
-  >> match_mp_tac (latest_ind ())
-  >> rpt strip_tac
-  >> last_x_assum match_mp_tac
-  >> rpt strip_tac
-  >> gvs [FORALL_PROD, pure_inference_commonTheory.itype_distinct, pure_inference_commonTheory.itype_11,
-          ml_translatorTheory.MEMBER_INTRO]
-  >> metis_tac []
-QED
-
-val _ = isubst_ind |> update_precondition;
-
-val isubst_side = Q.prove (
-  ‘∀b a. isubst_side a b ⇔ T’,
+val isubst_pre = Q.prove (
+  ‘∀b a. isubst_pre a b ⇔ T’,
   Induct using pure_inference_commonTheory.itype_ind >> rw[] >>
-  simp[Once $ fetch "-" "isubst_side_def"] >> gvs[oEL_THM])
+  simp[Once $ fetch "-" "isubst_pre_def"] >> gvs[oEL_THM])
   |> update_precondition;
 
-val r = translate (pure_inferenceTheory.get_typedef_def
+val r = cml_trans (pure_inferenceTheory.get_typedef_def
                      |> DefnBase.one_line_ify NONE |> RW [ADD1]);
 
-val r = translate sptreeTheory.insert_def;
-val r = translate sptreeTheory.union_def;
-val r = translate sptreeTheory.lrnext_def;
-val r = translate sptreeTheory.foldi_def;
-val r = translate pure_inferenceTheory.infer_cons_def;
-val r = translate_no_ind pure_inference_commonTheory.itype_of_def;
+val r = cml_trans sptreeTheory.insert_def;
+val r = cml_trans sptreeTheory.union_def;
+val r = cml_trans sptreeTheory.lrnext_def;
+val r = cml_trans sptreeTheory.foldi_def;
+val r = cml_trans pure_inferenceTheory.infer_cons_def;
+val r = cml_trans_pre "itype_of_pre" pure_inference_commonTheory.itype_of_def;
 
-Theorem itype_of_ind[local]:
-  itype_of_ind
+Theorem itype_of_pre[local]:
+  ∀t. itype_of_pre t
 Proof
-  once_rewrite_tac [fetch "-" "itype_of_ind_def"]
-  >> rpt gen_tac
-  >> rpt (disch_then strip_assume_tac)
-  >> match_mp_tac (latest_ind ())
-  >> rpt strip_tac
-  >> last_x_assum match_mp_tac
-  >> rpt strip_tac
-  >> gvs [FORALL_PROD, pure_inference_commonTheory.itype_distinct, pure_inference_commonTheory.itype_11,
-          ml_translatorTheory.MEMBER_INTRO]
-  >> metis_tac []
+  ho_match_mp_tac (latest_ind ())
+  \\ rpt strip_tac
+  \\ once_rewrite_tac [fetch "-" "itype_of_pre_def"]
+  \\ gvs [GSYM MEMBER_INTRO]
 QED
 
-val _ = itype_of_ind |> update_precondition;
-val r = translate pure_inference_commonTheory.iFunctions_def;
-val r = translate FOLDL;
-val r = translate list_insert_def;
-val r = translate pure_varsTheory.list_delete_def;
+val _ = itype_of_pre |> update_precondition;
+
+val r = cml_trans pure_inference_commonTheory.iFunctions_def;
+val r = cml_trans FOLDL;
+val r = cml_trans list_insert_def;
+val r = cml_trans pure_varsTheory.list_delete_def;
 
 Theorem infer_bind_eq:
   infer_bind g f =
@@ -159,38 +138,33 @@ Proof
   fs [FUN_EQ_THM,infer_bind_def,infer_ignore_bind_def]
 QED
 
-val r = translate
+val r = cml_auto_trans
   (apply_foldr_def
    |> SIMP_RULE std_ss [infer_bind_eq,infer_ignore_bind_eq]);
 
-val r = translate
+val r = cml_auto_trans
   (pure_inferenceTheory.infer'_prim_def
    |> SIMP_RULE std_ss [infer_bind_eq,infer_ignore_bind_eq]);
 
-val r = translate_no_ind
+val r = cml_auto_trans_pre "infer'_pre"
   (pure_inferenceTheory.infer'_def
    |> SIMP_RULE std_ss [infer_bind_eq,infer_ignore_bind_eq]);
 
-Theorem infer'_ind[local]:
-  infer'_ind (:'a)
+Theorem infer'_pre[local]:
+  ∀e. infer'_pre e
 Proof
-  once_rewrite_tac [fetch "-" "infer'_ind_def"]
-  >> rpt gen_tac
-  >> rpt (disch_then strip_assume_tac)
-  >> match_mp_tac (latest_ind ())
-  >> rpt strip_tac
-  >> last_x_assum match_mp_tac
-  >> rpt strip_tac
-  >> gvs [FORALL_PROD, pure_cexpTheory.cexp_distinct, pure_cexpTheory.cexp_11,
-          ml_translatorTheory.MEMBER_INTRO]
-  >> metis_tac []
+  ho_match_mp_tac (latest_ind ())
+  \\ rpt strip_tac
+  \\ once_rewrite_tac [fetch "-" "infer'_pre_def"]
+  \\ gvs [GSYM MEMBER_INTRO, FORALL_PROD]
+  \\ rw [] \\ gvs [SF SFY_ss]
 QED
 
-val _ = infer'_ind |> update_precondition;
+val _ = infer'_pre |> update_precondition;
 
-val r = translate pure_inferencePropsTheory.infer'_infer;
+val r = cml_trans pure_inferencePropsTheory.infer'_infer;
 
-val _ = (length (hyp r) = 0) orelse fail (); (* no side conditions *)
+val _ = (length (hyp r) = 0) orelse fail (); (* no preconditions *)
 
 (*-----------------------------------------------------------------------*
    pure_unify
@@ -200,7 +174,7 @@ val _ = add_preferred_thy "-";
 
 (* CakeML now supports finite maps only at registered key types *)
 val _ = MapProgLib.add_fmap_for_cmp miscTheory.TotOrd_num_cmp;
-val _ = translate (miscTheory.fmap_update_def |> GSYM |> oneline
+val _ = cml_trans (miscTheory.fmap_update_def |> GSYM |> oneline
                      |> INST_TYPE [alpha |-> “:num”]);
 
 Theorem PRECONDITION_INTRO[local]:
@@ -233,16 +207,16 @@ Proof
   \\ fs []
 QED
 
-val r = translate
+val r = cml_trans_pre "pure_vwalk_pre"
  (pure_unificationTheory.pure_vwalk
   |> SIMP_RULE std_ss [PULL_FORALL] |> SPEC_ALL
   |> MATCH_MP PRECONDITION_INTRO)
 
-Theorem pure_vwalk_side_def[allow_rebind]:
-  ∀s v. pure_vwalk_side s v ⇔ pure_wfs s
+Theorem pure_vwalk_pre_def[allow_rebind]:
+  ∀s v. pure_vwalk_pre s v ⇔ pure_wfs s
 Proof
   strip_tac \\ reverse $ Cases_on ‘pure_wfs s’ \\ fs []
-  >- simp [Once $ fetch "-" "pure_vwalk_side_def"]
+  >- simp [Once $ fetch "-" "pure_vwalk_pre_def"]
   \\ strip_tac
   \\ first_assum mp_tac
   \\ first_x_assum mp_tac
@@ -250,17 +224,17 @@ Proof
   \\ qid_spec_tac ‘s’
   \\ ho_match_mp_tac pure_vwalk_ind
   \\ rw [] \\ fs []
-  \\ simp [Once $ fetch "-" "pure_vwalk_side_def"]
+  \\ simp [Once $ fetch "-" "pure_vwalk_pre_def"]
 QED
 
-val _ = pure_vwalk_side_def |> update_precondition;
+val _ = pure_vwalk_pre_def |> update_precondition;
 
-val r = translate pure_unificationTheory.pure_walk;
+val r = cml_trans_pre "pure_walk_pre" pure_unificationTheory.pure_walk;
 
-Theorem pure_walk_side[simp]:
-  ∀s t. pure_wfs s ⇒ pure_walk_side s t
+Theorem pure_walk_pre[simp]:
+  ∀s t. pure_wfs s ⇒ pure_walk_pre s t
 Proof
-  simp [Once $ fetch "-" "pure_walk_side_def"]
+  simp [Once $ fetch "-" "pure_walk_pre_def"]
 QED
 
 Theorem pure_oc_ind:
@@ -282,25 +256,17 @@ Proof
   \\ simp []
 QED
 
-val r = translate
+val r = cml_trans_pre "pure_oc_pre"
  (pure_unificationTheory.pure_oc
   |> SIMP_RULE std_ss [PULL_FORALL,EXISTS_eq,MAP,MEMBER_def]
   |> SPEC_ALL
   |> MATCH_MP PRECONDITION_INTRO)
 
-Theorem pure_oc_ind_ok[local]:
-  pure_oc_ind
-Proof
-  rewrite_tac [fetch "-" "pure_oc_ind_def"] >> MATCH_ACCEPT_TAC pure_oc_ind
-QED
-
-val _ = pure_oc_ind_ok |> update_precondition;
-
-Theorem pure_oc_side[local]:
-  pure_oc_side s t v = pure_wfs s
+Theorem pure_oc_pre[local]:
+  pure_oc_pre s t v = pure_wfs s
 Proof
   reverse $ Cases_on ‘pure_wfs s’ \\ simp []
-  >- simp [Once $ fetch "-" "pure_oc_side_def"]
+  >- simp [Once $ fetch "-" "pure_oc_pre_def"]
   \\ first_assum mp_tac
   \\ pop_assum mp_tac
   \\ qid_spec_tac ‘v’
@@ -308,20 +274,20 @@ Proof
   \\ qid_spec_tac ‘s’
   \\ ho_match_mp_tac pure_oc_ind
   \\ rw []
-  \\ simp [Once $ fetch "-" "pure_oc_side_def"]
+  \\ simp [Once $ fetch "-" "pure_oc_pre_def"]
 QED
 
-val _ = pure_oc_side |> update_precondition;
+val _ = pure_oc_pre |> update_precondition;
 
-val r = translate pure_unificationTheory.pure_ext_s_check;
+val r = cml_trans_pre "pure_ext_s_check_pre" pure_unificationTheory.pure_ext_s_check;
 
-Theorem pure_ext_s_check_side[local]:
-  pure_ext_s_check_side s t v = pure_wfs s
+Theorem pure_ext_s_check_pre[local]:
+  pure_ext_s_check_pre s t v = pure_wfs s
 Proof
-  rewrite_tac [fetch "-" "pure_ext_s_check_side_def"]
+  rewrite_tac [fetch "-" "pure_ext_s_check_pre_def"]
 QED
 
-val _ = pure_ext_s_check_side |> update_precondition;
+val _ = pure_ext_s_check_pre |> update_precondition;
 
 Theorem pure_unify_lemma[local]:
   (pure_unify s t1 t2 =
@@ -377,56 +343,33 @@ Proof
   \\ fs [pure_unificationTheory.pure_unifyl_def]
 QED
 
-val r = translate_no_ind pure_unify_lemma;
+val r = cml_trans_pre "pure_unify_pre pure_unifyl_pre" pure_unify_lemma;
 
-Theorem pure_unify_ind[local]:
-  pure_unify_ind
-Proof
-  rewrite_tac [fetch "-" "pure_unify_ind_def"]
-  \\ rpt gen_tac \\ strip_tac
-  \\ ho_match_mp_tac pure_unificationTheory.pure_unify_ind
-  \\ conj_tac
-  >-
-   (rpt strip_tac
-    \\ last_x_assum irule
-    \\ last_x_assum kall_tac
-    \\ fs [])
-  \\ last_x_assum kall_tac
-  \\ rw []
-  \\ Cases_on ‘ts1’ \\ fs []
-  \\ Cases_on ‘ts2’ \\ fs []
-QED
-
-val _ = pure_unify_ind |> update_precondition;
-
-val pure_unify_ind_lemma =
-  pure_unify_ind |> REWRITE_RULE [fetch "-" "pure_unify_ind_def"];
-
-Theorem pure_unify_side[local]:
-  (∀s t1 t2. pure_unify_side s t1 t2 ⇔ pure_wfs s) ∧
-  (∀s ts1 ts2. pure_unifyl_side s ts1 ts2 ⇔ pure_wfs s)
+Theorem pure_unify_pre[local]:
+  (∀s t1 t2. pure_unify_pre s t1 t2 ⇔ pure_wfs s) ∧
+  (∀s ts1 ts2. pure_unifyl_pre s ts1 ts2 ⇔ pure_wfs s)
 Proof
   qsuff_tac ‘
-    (∀s t1 t2. pure_wfs s ⇒ pure_wfs s ⇒ pure_unify_side s t1 t2) ∧
-    (∀s ts1 ts2. pure_wfs s ⇒ pure_wfs s ⇒ pure_unifyl_side s ts1 ts2)’
+    (∀s t1 t2. pure_wfs s ⇒ pure_wfs s ⇒ pure_unify_pre s t1 t2) ∧
+    (∀s ts1 ts2. pure_wfs s ⇒ pure_wfs s ⇒ pure_unifyl_pre s ts1 ts2)’
   >-
    (rw [] \\ Cases_on ‘pure_wfs s’ \\ fs []
-    \\ simp [Once $ fetch "-" "pure_unify_side_def"])
-  \\ ho_match_mp_tac pure_unify_ind_lemma
+    \\ simp [Once $ fetch "-" "pure_unify_pre_def"])
+  \\ ho_match_mp_tac pure_unificationTheory.pure_unify_ind
   \\ rw []
-  \\ simp [Once $ fetch "-" "pure_unify_side_def"]
+  \\ simp [Once $ fetch "-" "pure_unify_pre_def"]
   \\ rw [] \\ fs [SF SFY_ss]
   \\ res_tac \\ fs []
   \\ imp_res_tac pure_unificationTheory.pure_unify_wfs \\ fs []
 QED
 
-val _ = pure_unify_side |> update_precondition;
+val _ = pure_unify_pre |> update_precondition;
 
 Definition pure_unify_empty_def:
   pure_unify_empty x y = pure_unify FEMPTY x y
 End
 
-val r = translate pure_unify_empty_def;
+val r = cml_trans pure_unify_empty_def;
 
 Theorem pure_walkstar_ind:
   ∀P. (∀v13 v14.
@@ -451,77 +394,63 @@ Proof
   AP_TERM_TAC \\ fs [FUN_EQ_THM]
 QED
 
-val r = translate
+val r = cml_trans_pre "pure_walkstar_pre"
  (pure_unificationTheory.pure_walkstar
   |> SIMP_RULE std_ss [PULL_FORALL,EXISTS_eq,MAP,MEMBER_def]
   |> SPEC_ALL
   |> MATCH_MP PRECONDITION_INTRO
   |> ONCE_REWRITE_RULE [pure_walkstar_eta]);
 
-Theorem pure_walkstar_ind_ok[local]:
-  pure_walkstar_ind
-Proof
-  rewrite_tac [fetch "-" "pure_walkstar_ind_def"] >> MATCH_ACCEPT_TAC pure_walkstar_ind
-QED
-
-val _ = pure_walkstar_ind_ok |> update_precondition;
-
-Theorem pure_walkstar_side:
-  pure_walkstar_side s t = pure_wfs s
+Theorem pure_walkstar_pre:
+  pure_walkstar_pre s t = pure_wfs s
 Proof
   reverse $ Cases_on ‘pure_wfs s’ \\ simp []
-  >- simp [Once $ fetch "-" "pure_walkstar_side_def"]
+  >- simp [Once $ fetch "-" "pure_walkstar_pre_def"]
   \\ first_assum mp_tac
   \\ pop_assum mp_tac
   \\ qid_spec_tac ‘t’
   \\ qid_spec_tac ‘s’
   \\ ho_match_mp_tac pure_walkstar_ind
   \\ rw []
-  \\ simp [Once $ fetch "-" "pure_walkstar_side_def"]
+  \\ simp [Once $ fetch "-" "pure_walkstar_pre_def"]
 QED
 
-val _ = pure_walkstar_side |> update_precondition;
+val _ = pure_walkstar_pre |> update_precondition;
 
-val r = translate_no_ind pure_inferenceTheory.freecvars_def;
+val r = cml_trans_pre "freecvars_pre" pure_inferenceTheory.freecvars_def;
 
-Theorem freecvars_ind[local]:
-  freecvars_ind
+Theorem freecvars_pre[local]:
+  ∀t. freecvars_pre t
 Proof
-  once_rewrite_tac [fetch "-" "freecvars_ind_def"]
-  >> rpt gen_tac
-  >> rpt (disch_then strip_assume_tac)
-  >> match_mp_tac (latest_ind ())
-  >> rpt strip_tac
-  >> last_x_assum match_mp_tac
-  >> rpt strip_tac
-  >> gvs [FORALL_PROD, pure_inference_commonTheory.itype_distinct,
-          pure_inference_commonTheory.itype_11, ml_translatorTheory.MEMBER_INTRO]
-  >> metis_tac []
+  ho_match_mp_tac (latest_ind ())
+  \\ rpt strip_tac
+  \\ once_rewrite_tac [fetch "-" "freecvars_pre_def"]
+  \\ gvs [GSYM MEMBER_INTRO]
 QED
 
-val _ = freecvars_ind |> update_precondition;
+val _ = freecvars_pre |> update_precondition;
 
 (*-----------------------------------------------------------------------*
    solve
  *-----------------------------------------------------------------------*)
 
-val r = translate is_solveable_def;
-val r = translate get_solveable_def;
-val r = translate activevars_def;
-val r = translate oreturn_def;
-val r = translate generalise_def;
-val r = translate monomorphise_implicit_def;
-val r = translate subst_constraint_def;
+val r = cml_auto_trans is_solveable_def;
+val r = cml_trans get_solveable_def;
+val r = cml_trans activevars_def;
+val r = cml_trans oreturn_def;
+val r = cml_auto_trans generalise_def;
+val r = cml_trans monomorphise_implicit_def;
+val r = cml_auto_trans_pre "subst_constraint_pre" subst_constraint_def;
 
-Theorem subst_constraint_side:
-  ∀s t. subst_constraint_side s t = pure_wfs s
+Theorem subst_constraint_pre:
+  ∀s t. subst_constraint_pre s t = pure_wfs s
 Proof
   ho_match_mp_tac subst_constraint_ind \\ rw []
-  \\ simp [Once $ fetch "-" "subst_constraint_side_def"]
-  \\ fs [fetch "-" "subst_vars_side_def"]
+  \\ simp [Once $ fetch "-" "subst_constraint_pre_def"]
+  \\ fs [fetch "-" "subst_vars_pre_def"]
 QED
 
-val _ = subst_constraint_side |> update_precondition;
+val _ = subst_constraint_pre |> update_precondition;
 
 Theorem infer_bind[local]:
   infer_bind (g : ('a,'e) inferM) f = λs.
@@ -532,15 +461,15 @@ Proof
   fs [infer_bind_def,FUN_EQ_THM]
 QED
 
-val r = translate
+val r = cml_trans_pre "solve_pre"
   (solve_def |> RW [GSYM pure_unify_empty_def]
    |> SIMP_RULE std_ss [infer_bind]);
 
-Theorem solve_side:
-  ∀s. solve_side s
+Theorem solve_pre:
+  ∀s. solve_pre s
 Proof
   ho_match_mp_tac solve_ind \\ rw []
-  \\ simp [Once $ fetch "-" "solve_side_def"]
+  \\ simp [Once $ fetch "-" "solve_pre_def"]
   \\ rw [] \\ gvs []
   \\ rename1 ‘pure_unify_empty t1 t2’
   \\ Cases_on ‘pure_unify_empty t1 t2’
@@ -550,32 +479,26 @@ Proof
   \\ fs [pure_unificationTheory.pure_wfs_FEMPTY]
 QED
 
-val r = solve_side |> update_precondition;
+val r = solve_pre |> update_precondition;
 
 (*-----------------------------------------------------------------------*
    top-level entry point
  *-----------------------------------------------------------------------*)
 
-val r = translate pure_inferenceTheory.infer_top_level_def;
+val r = cml_trans pure_inferenceTheory.infer_top_level_def;
 
-val r = translate_no_ind pure_typingTheory.freetyvars_ok_def;
+val r = cml_trans_pre "freetyvars_ok_pre" pure_typingTheory.freetyvars_ok_def;
 
-Theorem freetyvars_ok_ind[local]:
-  freetyvars_ok_ind
+Theorem freetyvars_ok_pre[local]:
+  ∀n t. freetyvars_ok_pre n t
 Proof
-  once_rewrite_tac [fetch "-" "freetyvars_ok_ind_def"]
-  >> rpt gen_tac
-  >> rpt (disch_then strip_assume_tac)
-  >> match_mp_tac (latest_ind ())
-  >> rpt strip_tac
-  >> last_x_assum match_mp_tac
-  >> rpt strip_tac
-  >> gvs [FORALL_PROD, pure_typingTheory.type_distinct,
-          pure_typingTheory.type_11, ml_translatorTheory.MEMBER_INTRO]
-  >> metis_tac []
+  ho_match_mp_tac pure_typingTheory.freetyvars_ok_ind
+  \\ rpt strip_tac
+  \\ once_rewrite_tac [fetch "-" "freetyvars_ok_pre_def"]
+  \\ gvs [GSYM MEMBER_INTRO]
 QED
 
-val _ = freetyvars_ok_ind |> update_precondition;
+val _ = freetyvars_ok_pre |> update_precondition;
 
 Theorem type_wf_eq[local]:
   type_wf typedefs v ⇔
@@ -598,7 +521,7 @@ Proof
   \\ rpt (CASE_TAC \\ fs []) \\ eq_tac \\ rw []
 QED
 
-val r = translate type_wf_eq;
+val r = cml_trans_pre "type_wf_pre" type_wf_eq;
 
 Definition every_pair_def:
   every_pair P [] = T ∧
@@ -611,7 +534,7 @@ Proof
   Induct_on ‘xs’ \\ fs [FORALL_PROD,every_pair_def]
 QED
 
-val r = translate (pure_inferenceTheory.typedefs_ok_impl_def
+val r = cml_auto_trans_pre "typedefs_ok_impl_pre" (pure_inferenceTheory.typedefs_ok_impl_def
           |> SIMP_RULE std_ss [intro_every_pair]);
 
-val r = translate pure_inferenceTheory.infer_types_def;
+val r = cml_trans_pre "infer_types_pre" pure_inferenceTheory.infer_types_def;

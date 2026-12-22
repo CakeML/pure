@@ -9,6 +9,7 @@ Libs
 
 val _ = translation_extends "pure_backendProg";
 
+
 val _ = (max_print_depth := 1000);
 
 (*-----------------------------------------------------------------------*
@@ -61,52 +62,52 @@ val _ = (find_def_for_const := def_of_const);
    lexer
  *-----------------------------------------------------------------------*)
 
-val r = translate pure_lexer_implTheory.num_from_dec_string_alt_def;
-val r = translate pure_lexer_implTheory.num_from_hex_string_alt_def;
+val r = cml_auto_trans_pre "num_from_dec_string_alt_pre" pure_lexer_implTheory.num_from_dec_string_alt_def;
+val r = cml_trans_pre "num_from_hex_string_alt_pre" pure_lexer_implTheory.num_from_hex_string_alt_def;
 
-Theorem l2n_side:
-  ∀b a. a ≠ 0 ⇒ l2n_side a b
+Theorem l2n_pre:
+  ∀b a. a ≠ 0 ⇒ l2n_pre a b
 Proof
   Induct>>
-  rw[Once (fetch"-""l2n_side_def")]
+  rw[Once (fetch"-""l2n_pre_def")]
 QED
 
-val _ = update_precondition l2n_side;
+val _ = update_precondition l2n_pre;
 
-val num_from_dec_string_alt_side = Q.prove(`
-  ∀x. num_from_dec_string_alt_side x ⇔ T`,
-  simp[Once (fetch"-""num_from_dec_string_alt_side_def")]>>
+val num_from_dec_string_alt_pre = Q.prove(`
+  ∀x. num_from_dec_string_alt_pre x ⇔ T`,
+  simp[Once (fetch"-""num_from_dec_string_alt_pre_def")]>>
   strip_tac>>CONJ_TAC
   >-
-    simp[Once (fetch"-""s2n_side_def"),l2n_side]
+    simp[Once (fetch"-""s2n_pre_def"),l2n_pre]
   >>
-    simp[Once (fetch"-""unhex_alt_side_def"),Once (fetch"-""unhex_side_def"),
+    simp[Once (fetch"-""unhex_alt_pre_def"),Once (fetch"-""unhex_pre_def"),
          isDigit_def,isHexDigit_def]>>Cases>>
     fs[ORD_CHR]>>
     strip_tac>>
     fs[]) |> update_precondition;
 
-val num_from_hex_string_alt_side = Q.prove(`
-  ∀x. num_from_hex_string_alt_side x ⇔ T`,
-  simp[Once (fetch"-""num_from_hex_string_alt_side_def")]>>
+val num_from_hex_string_alt_pre = Q.prove(`
+  ∀x. num_from_hex_string_alt_pre x ⇔ T`,
+  simp[Once (fetch"-""num_from_hex_string_alt_pre_def")]>>
   strip_tac>>CONJ_TAC
   >-
-    simp[Once (fetch"-""s2n_side_def"),l2n_side]
+    simp[Once (fetch"-""s2n_pre_def"),l2n_pre]
   >>
-    simp[Once (fetch"-""unhex_alt_side_def"),Once (fetch"-""unhex_side_def"),
+    simp[Once (fetch"-""unhex_alt_pre_def"),Once (fetch"-""unhex_pre_def"),
          isDigit_def,isHexDigit_def]>>Cases>>
     fs[ORD_CHR]>>
     strip_tac>>
     fs[]) |> update_precondition;
 
-val r = translate pure_lexer_implTheory.read_string_def;
+val r = cml_auto_trans pure_lexer_implTheory.read_string_def;
 
-val r = translate EL;
+val r = cml_trans_pre "el_pre" EL;
 
-val el_side = Q.prove(`
+val el_pre = Q.prove(`
   ∀x l.
-  el_side x l ⇔ x < LENGTH l`,
-  Induct_on ‘x’ \\ Cases_on ‘l’ \\ simp [Once (fetch"-""el_side_def")])
+  el_pre x l ⇔ x < LENGTH l`,
+  Induct_on ‘x’ \\ Cases_on ‘l’ \\ simp [Once (fetch"-""el_pre_def")])
   |> update_precondition;
 
 Theorem and_to_if[local]:
@@ -117,7 +118,7 @@ Proof
   \\ Cases_on ‘b’ \\ fs []
 QED
 
-val r = translate (pure_lexer_implTheory.next_sym_alt_def |> RW [and_to_if]);
+val r = cml_auto_trans_pre "next_sym_alt_pre" (pure_lexer_implTheory.next_sym_alt_def |> RW [and_to_if]);
 
 Theorem read_while_thm'[local]:
   ∀cs s cs' s'. read_while P cs s = (s', cs') ⇒ STRLEN s' ≥ STRLEN s
@@ -127,17 +128,17 @@ Proof
   gvs[AllCaseEqs()] >> last_x_assum drule >> simp[]
 QED
 
-val next_sym_alt_side = Q.prove(`
-  ∀x l. next_sym_alt_side x l ⇔ T`,
+val next_sym_alt_pre = Q.prove(`
+  ∀x l. next_sym_alt_pre x l ⇔ T`,
   ho_match_mp_tac pure_lexer_implTheory.next_sym_alt_ind>>rw[]>>
-  simp[Once (fetch"-""next_sym_alt_side_def"),num_from_dec_string_alt_side,
-       num_from_hex_string_alt_side] >>
+  simp[Once (fetch"-""next_sym_alt_pre_def"),num_from_dec_string_alt_pre,
+       num_from_hex_string_alt_pre] >>
   rw[] >> gvs[pure_lexer_implTheory.read_while_def] >>
   imp_res_tac read_while_thm' >> gvs[]) |> update_precondition;
 
-val r = translate pure_lexer_implTheory.lexer_fun_def;
+val r = cml_auto_trans pure_lexer_implTheory.lexer_fun_def;
 
-val _ = (length (hyp r) = 0) orelse fail (); (* no side conditions *)
+val _ = (length (hyp r) = 0) orelse fail (); (* no preconditions *)
 
 (*-----------------------------------------------------------------------*
    PEG parser (string_to_cst)
@@ -145,18 +146,18 @@ val _ = (length (hyp r) = 0) orelse fail (); (* no side conditions *)
 
 val _ = register_type “:expAST”;
 
-val r = translate listTheory.LIST_REL_def;
-val r = translate purePEGTheory.mktoklf_def;
+val r = cml_trans listTheory.LIST_REL_def;
+val r = cml_trans purePEGTheory.mktoklf_def;
 
-val r = translate (def_of_const ``validAddSym``);
+val r = cml_trans_pre "validaddsym_pre" (def_of_const ``validAddSym``);
 
-Theorem validaddsym_side_lemma[local]:
-  ∀x. validaddsym_side x = T
+Theorem validaddsym_pre_lemma[local]:
+  ∀x. validaddsym_pre x = T
 Proof
-  simp[fetch "-" "validaddsym_side_def"]
+  simp[fetch "-" "validaddsym_pre_def"]
 QED
 
-val _ = update_precondition validaddsym_side_lemma;
+val _ = update_precondition validaddsym_pre_lemma;
 
 Theorem locnle:
   locnle x y =
@@ -170,7 +171,7 @@ Proof
   \\ fs [locationTheory.locnle_def] \\ EVAL_TAC \\ fs []
 QED
 
-val r = translate locnle;
+val r = cml_trans locnle;
 
 Theorem INTRO_FLOOKUP:
    (if n ∈ FDOM G.rules then
@@ -202,7 +203,7 @@ Proof
   rw [] >> gvs [finite_mapTheory.FLOOKUP_SIMP]
 QED
 
-val r = translate (pure_peg_rules_def
+val r = cml_auto_trans (pure_peg_rules_def
                    |> SRULE [purePEGTheory.purePEG_def, finite_mapTheory.FUPDATE_LIST,
                              FOLDL, option_CASE_FLOOKUP_SIMP]);
 
@@ -215,7 +216,7 @@ val purePEG_fields =
     [“purePEG.anyEOF”, “purePEG.tokFALSE”, “purePEG.tokEOF”,
      “purePEG.notFAIL”, “purePEG.iFAIL”] |> LIST_CONJ;
 
-val r = translate (def_of_const ``coreloop`` |> ISPEC ``purePEG``
+val r = cml_auto_trans_pre "pure_coreloop_pre" (def_of_const ``coreloop`` |> ISPEC ``purePEG``
                    |> RW [INTRO_FLOOKUP] |> RW1 [FUN_EQ_THM]
                    |> RW [GSYM pure_peg_rules_def, GSYM pure_coreloop_def,
                           purePEG_fields]);
@@ -224,10 +225,10 @@ Definition pure_peg_exec_def:
   pure_peg_exec e i p r eo errs k fk = ispeg_exec purePEG e i p r eo errs k fk
 End
 
-val r = translate (pure_peg_exec_def
+val r = cml_trans_pre "pure_peg_exec_pre" (pure_peg_exec_def
                    |> RW [ispegexecTheory.peg_exec_def, GSYM pure_coreloop_def]);
 
-val r = translate (string_to_cst_def |> RW [GSYM pure_peg_exec_def]);
+val r = cml_trans_pre "string_to_cst_pre" (string_to_cst_def |> RW [GSYM pure_peg_exec_def]);
 
 (*-----------------------------------------------------------------------*
    AST translations
@@ -257,69 +258,63 @@ val _ = (extra_preprocessing :=
    cst_to_astTheory.grabPairs_eq,
    cst_to_astTheory.grabsepby_eq]);
 
-val r = translate (def_of_const “cst_to_ast$grab'”);
+val r = cml_auto_trans (def_of_const “cst_to_ast$grab'”);
 
-val r = translate (def_of_const “cst_to_ast$grabsepby'”);
+val r = cml_auto_trans (def_of_const “cst_to_ast$grabsepby'”);
 
-val r = translate (def_of_const “cst_to_ast$grabPairs'”);
+val r = cml_trans (def_of_const “cst_to_ast$grabPairs'”);
 
-val r = translate (def_of_const “cst_to_ast$mkSym”)
+val r = cml_trans (def_of_const “cst_to_ast$mkSym”)
 
-val r = translate (def_of_const “cst_to_ast$mkFunTy”);
+val r = cml_trans (def_of_const “cst_to_ast$mkFunTy”);
 
-val r = translate_no_ind (def_of_const “cst_to_ast$astType”);
+val r = cml_trans_pre "asttype_pre astseptype_pre asttypebasel_pre" (def_of_const “cst_to_ast$astType”);
 
-Theorem asttype_ind[local]:
-  asttype_ind (:'a)
+Theorem asttype_pre[local]:
+  (∀nt (pt:(tokens$token, ppegnt, 'a) parsetree). asttype_pre nt pt) ∧
+  (∀sept nt (pts:(tokens$token, ppegnt, 'a) parsetree list).
+     astseptype_pre sept nt pts) ∧
+  (∀(pts:(tokens$token, ppegnt, 'a) parsetree list). asttypebasel_pre pts)
 Proof
-  once_rewrite_tac [fetch "-" "asttype_ind_def"]
-  \\ rpt gen_tac
-  \\ rpt (disch_then strip_assume_tac)
-  \\ match_mp_tac (latest_ind ())
+  ho_match_mp_tac cst_to_astTheory.astType_ind
   \\ rpt strip_tac
-  \\ last_x_assum match_mp_tac
-  \\ rpt strip_tac
-  \\ full_simp_tac bool_ss [NOT_CONS_NIL,NOT_NIL_CONS,CONS_11,SOME_11]
-  \\ gvs [PULL_EXISTS]
+  \\ once_rewrite_tac [fetch "-" "asttype_pre_def"]
   \\ gvs [AllCaseEqs()]
+  \\ rw [] \\ gvs [SF SFY_ss]
 QED
 
-val _ = asttype_ind |> update_precondition;
+val _ = asttype_pre |> update_precondition;
 
-val res = translate_no_ind cst_to_astTheory.optLAST_def;
+val res = cml_trans_pre "optlast_pre" cst_to_astTheory.optLAST_def;
 
-Theorem optlast_ind[local]:
-  optlast_ind (:α) (:γ) (:β)
+Theorem optlast_pre[local]:
+  ∀k f xs. optlast_pre k f xs
 Proof
-  once_rewrite_tac [fetch "-" "optlast_ind_def"]
-  \\ rpt gen_tac
-  \\ rpt (disch_then strip_assume_tac)
-  \\ match_mp_tac (latest_ind ())
+  ho_match_mp_tac cst_to_astTheory.optLAST_ind
   \\ rpt strip_tac
-  \\ last_x_assum match_mp_tac
-  \\ rpt strip_tac \\ fs []
-  \\ gvs [FORALL_PROD, SF ETA_ss]
+  \\ once_rewrite_tac [fetch "-" "optlast_pre_def"]
+  \\ gvs [SF ETA_ss]
 QED
 
-val _ = optlast_ind |> update_precondition;
+val _ = optlast_pre |> update_precondition;
 
-val r = translate precparserTheory.isFinal_def;
-val r = translate (def_of_const “precparse1”);
-val r = translate (def_of_const “precparse” |> DefnBase.one_line_ify NONE);
+val r = cml_trans precparserTheory.isFinal_def;
+val r = cml_trans (def_of_const “precparse1”);
+val r = cml_auto_trans_pre "precparse_pre" (def_of_const “precparse” |> DefnBase.one_line_ify NONE);
 
-val precparse_side = Q.prove(`
-  ∀x y. precparse_side x y ⇔ T`,
+val precparse_pre = Q.prove(`
+  ∀x y. precparse_pre x y ⇔ T`,
   simp [FORALL_PROD] >>
   ho_match_mp_tac precparserTheory.precparse_ind >> rw [] >>
-  simp [Once (fetch "-" "precparse_side_def")] >>
+  simp [Once (fetch "-" "precparse_pre_def")] >>
   rw [] >>
   gvs [DefnBase.one_line_ify NONE precparserTheory.isFinal_def] >>
-  every_case_tac \\ fs [fetch "-" "outr_side_def"])
+  every_case_tac \\ fs [fetch "-" "outr_pre_def"])
   |> update_precondition;
 
-val r = translate (def_of_const “cst_to_ast$tok_action”);
+val r = cml_auto_trans (def_of_const “cst_to_ast$tok_action”);
 
-val r = translate cst_to_astTheory.handlePrecs_def;
+val r = cml_auto_trans cst_to_astTheory.handlePrecs_def;
 
 Theorem OPT_MMAP_eq[local]:
   ∀xs f. OPT_MMAP f xs = OPT_MMAP I (MAP f xs)
@@ -327,71 +322,63 @@ Proof
   Induct \\ fs [OPT_MMAP_def]
 QED
 
-val r = translate (cst_to_astTheory.exp_to_pat_def |> RW1 [OPT_MMAP_eq]);
+val r = cml_trans (cst_to_astTheory.exp_to_pat_def |> RW1 [OPT_MMAP_eq]);
 
 (*
-val r = translate (def_of_const “grab”);
-val r = translate (def_of_const “grabPairs”);
-val r = translate (def_of_const “grabsepby”);
+val r = cml_trans (def_of_const “grab”);
+val r = cml_trans (def_of_const “grabPairs”);
+val r = cml_trans (def_of_const “grabsepby”);
 *)
 
-val r = translate (def_of_const “strip_comb”);
+val r = cml_trans (def_of_const “strip_comb”);
 
-val r = translate_no_ind
+val _ = cml_auto_trans_pre "astexp_pre astsepexp_pre astexpdec_pre astdostmt_pre astdoblock_pre astpatalts_pre astpatalt_pre"
   (def_of_const “cst_to_ast$astExp”
    |> ONCE_REWRITE_RULE [OPT_MMAP_eq]);
 
-Theorem astexp_ind[local]:
-  astexp_ind (:'a)
+Theorem OPTION_GUARD_IGNORE_BIND[local]:
+  do assert b; x od = if b then x else NONE
 Proof
-  once_rewrite_tac [fetch "-" "astexp_ind_def"]
-  \\ rpt gen_tac
-  \\ rpt (disch_then strip_assume_tac)
-  \\ match_mp_tac cst_to_astTheory.astExp_ind
-  \\ rpt strip_tac
-  \\ last_x_assum match_mp_tac
-  \\ rpt strip_tac
-  \\ rpt var_eq_tac
-  \\ fs []
-  \\ gvs [] \\ every_case_tac \\ fs []
-  \\ gvs [AllCaseEqs(),SF DNF_ss,LLOOKUP_def]
-  \\ gvs [cst_to_astTheory.grab_eq,EVAL “LLOOKUP [x;y] 1”]
+  Cases_on ‘b’ \\ simp []
 QED
 
-val _ = astexp_ind |> update_precondition;
+Theorem astexp_pre[local]:
+  (∀nt (pt:(tokens$token, ppegnt, 'a) parsetree). astexp_pre nt pt) ∧
+  (∀t (pts:(tokens$token, ppegnt, 'a) parsetree list). astsepexp_pre t pts) ∧
+  (∀(pt:(tokens$token, ppegnt, 'a) parsetree). astexpdec_pre pt) ∧
+  (∀(pt:(tokens$token, ppegnt, 'a) parsetree). astdostmt_pre pt) ∧
+  (∀(pt:(tokens$token, ppegnt, 'a) parsetree). astdoblock_pre pt) ∧
+  (∀(pt:(tokens$token, ppegnt, 'a) parsetree). astpatalts_pre pt) ∧
+  (∀(pt:(tokens$token, ppegnt, 'a) parsetree). astpatalt_pre pt)
+Proof
+  ho_match_mp_tac cst_to_astTheory.astExp_ind
+  \\ rpt strip_tac
+  \\ once_rewrite_tac [fetch "-" "astexp_pre_def"]
+  \\ gvs [AllCaseEqs(), OPTION_GUARD_IGNORE_BIND]
+  \\ rw [] \\ gvs [SF SFY_ss]
+  \\ gvs [cst_to_astTheory.grab_eq]
+QED
 
-val r = translate (def_of_const “cst_to_ast$astValBinding”);
-val r = translate (def_of_const “cst_to_ast$astDecl”);
-val r = translate (def_of_const “cst_to_ast$astDecls”);
+val _ = astexp_pre |> update_precondition;
 
-val r = translate_no_ind
+val r = cml_auto_trans (def_of_const “cst_to_ast$astValBinding”);
+val r = cml_auto_trans (def_of_const “cst_to_ast$astDecl”);
+val r = cml_trans (def_of_const “cst_to_ast$astDecls”);
+
+val r = cml_trans_pre "translate_type_pre"
   (def_of_const “ast_to_cexp$translate_type”
    |> ONCE_REWRITE_RULE [OPT_MMAP_eq]);
 
-Theorem translate_type_ind[local]:
-  translate_type_ind
-Proof
-  once_rewrite_tac [fetch "-" "translate_type_ind_def"]
-  \\ rpt gen_tac
-  \\ rpt (disch_then strip_assume_tac)
-  \\ match_mp_tac (latest_ind ())
-  \\ rpt strip_tac
-  \\ last_x_assum match_mp_tac
-  \\ rw [] \\ gvs []
-QED
-
-val _ = translate_type_ind |> update_precondition;
-
-Theorem translate_type_side[local]:
-  ∀x y z. translate_type_side x y z
+Theorem translate_type_pre[local]:
+  ∀x y z. translate_type_pre x y z
 Proof
   ho_match_mp_tac (latest_ind ())
   \\ rpt gen_tac \\ rpt conj_tac \\ rpt gen_tac \\ TRY strip_tac
-  \\ once_rewrite_tac [fetch "-" "translate_type_side_def"]
+  \\ once_rewrite_tac [fetch "-" "translate_type_pre_def"]
   \\ rpt strip_tac \\ gvs []
 QED
 
-val _ = translate_type_side |> update_precondition;
+val _ = translate_type_pre |> update_precondition;
 
 Theorem FRONT_alt_def[local]:
   FRONT (h::t) = if NULL t then [] else h::FRONT t
@@ -399,25 +386,28 @@ Proof
   rw[FRONT_DEF] >> gvs[] >> Cases_on `t` >> gvs[]
 QED
 
-val r = translate FRONT_alt_def;
+val r = cml_trans_pre "front_pre" FRONT_alt_def;
 
-val front_1_side = Q.prove (
-  `∀v. front_1_side v ⇔ ¬NULL v`,
-  simp[Once $ fetch "-" "front_1_side_def"] >>
-  Induct >> rw[] >> gvs[] >> simp[Once $ fetch "-" "front_1_side_def"])
+val front_pre = Q.prove (
+  `∀v. front_pre v ⇔ ¬NULL v`,
+  simp[Once $ fetch "-" "front_pre_def"] >>
+  Induct >> rw[] >> gvs[] >> simp[Once $ fetch "-" "front_pre_def"])
   |> update_precondition;
 
-val r = translate_no_ind (def_of_const “ast_to_cexp$translate_exp”);
+val r = cml_auto_trans_pre "translate_exp_pre translate_edecs_pre" (def_of_const “ast_to_cexp$translate_exp”);
 
-val r = translate (def_of_const “ast_to_cexp$translate_decs”);
-val r = translate (def_of_const “ast_to_cexp$decls_to_letrec”);
+val r = cml_trans_pre "translate_decs_pre" (def_of_const “ast_to_cexp$translate_decs”);
+val r = cml_auto_trans_pre "decls_to_letrec_pre" (def_of_const “ast_to_cexp$decls_to_letrec”);
 
 (* ------------------------------------------------------------------- *)
 
-val r = translate string_to_asts_def;
-val r = translate (pure_varsTheory.empty_def |> CONV_RULE (RHS_CONV EVAL));
+val r = cml_trans_pre "string_to_asts_pre" string_to_asts_def;
+val r = cml_auto_trans (pure_varsTheory.empty_def |> CONV_RULE (RHS_CONV EVAL));
+(* translated here, before use_mem_intro is set, where its induction is
+   proved automatically *)
+val r = cml_trans pure_cexpTheory.cepat_vars_l_def;
 val _ = use_mem_intro := true; (* MEM is x IN set l in HOL master *)
-val r = translate ast_to_cexpTheory.cexp_wf_alt_def; (* TODO bad induction *)
+val r = cml_auto_trans_pre "cexp_wf_pre" ast_to_cexpTheory.cexp_wf_alt_def; (* TODO bad induction *)
 val _ = use_mem_intro := false;
-val r = translate pure_cexpTheory.NestedCase_free_def; (* TODO bad induction *)
-val r = translate string_to_cexp_def;
+val r = cml_trans_pre "nestedcase_free_pre" pure_cexpTheory.NestedCase_free_def; (* TODO bad induction *)
+val r = cml_auto_trans_pre "string_to_cexp_pre" string_to_cexp_def;

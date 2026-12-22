@@ -11,6 +11,7 @@ Libs
 
 val _ = translation_extends "pure_inferProg";
 
+
 (* MEM is x IN set l in HOL master; translate it as MEMBER *)
 val _ = use_mem_intro := true;
 
@@ -68,96 +69,84 @@ val _ = (extra_preprocessing := [MEMBER_INTRO,MAP]);
    str_of
  *-----------------------------------------------------------------------*)
 
-val r = translate source_valuesTheory.list_def;
-val r = translate pure_printTheory.sexp_of_op_def;
-val r = translate (pure_printTheory.sexp_of_def |> DefnBase.one_line_ify NONE)
-val r = translate printingTheory.vs2str_def;
-val r = translate pure_printTheory.str_of_def;
+val r = cml_trans source_valuesTheory.list_def;
+val r = cml_trans_pre "sexp_of_op_pre" pure_printTheory.sexp_of_op_def;
+val r = cml_trans_pre "sexp_of_pre" (pure_printTheory.sexp_of_def |> DefnBase.one_line_ify NONE)
+val r = cml_trans printingTheory.vs2str_def;
+val r = cml_trans_pre "str_of_pre" pure_printTheory.str_of_def;
 
 (*-----------------------------------------------------------------------*
    transform_cexp
  *-----------------------------------------------------------------------*)
 
-val r = translate init_sets_def;
-val r = translate letrec_recurse_cexp_def;
-val r = translate make_distinct_def;
-val r = translate distinct_cexp_def;
-val r = translate letrec_recurse_fvs_def;
-val r = translate subspt_eq;
-val r = translate split_all_cexp_def;
-val r = translate clean_all_cexp_def;
-val r = translate transform_cexp_def;
-val r = translate clean_cexp_def;
+val r = cml_trans_pre "init_sets_pre" init_sets_def;
+val r = cml_trans_pre "letrec_recurse_cexp_pre" letrec_recurse_cexp_def;
+val r = cml_trans make_distinct_def;
+val r = cml_trans_pre "distinct_cexp_pre" distinct_cexp_def;
+val r = cml_auto_trans_pre "letrec_recurse_fvs_pre" letrec_recurse_fvs_def;
+val r = cml_auto_trans subspt_eq;
+val r = cml_auto_trans_pre "split_all_cexp_pre" split_all_cexp_def;
+val r = cml_auto_trans_pre "clean_all_cexp_pre" clean_all_cexp_def;
+val r = cml_trans_pre "clean_cexp_pre" clean_cexp_def;
+val r = cml_auto_trans_pre "transform_cexp_pre" transform_cexp_def;
 
 (*-----------------------------------------------------------------------*
    demands_analysis
  *-----------------------------------------------------------------------*)
 
-val r = translate demands_analysis_fun_def;
-val r = translate demands_analysis_def;
+(* translated before their callers: the induction for these cannot be
+   proved automatically, so they need cml_trans_pre (TODO bad induction) *)
+val r = cml_trans_pre "compute_freevars_pre" pure_demands_analysisTheory.compute_freevars_def;
+val r = cml_auto_trans_pre "fixpoint1_pre" pure_demands_analysisTheory.fixpoint1_def;
+val r = cml_auto_trans_pre "demands_analysis_fun_pre" demands_analysis_fun_def;
+val r = cml_trans_pre "demands_analysis_pre" demands_analysis_def;
 
 (*-----------------------------------------------------------------------*
    freshening
  *-----------------------------------------------------------------------*)
 
-val r = translate freshen_return_def;
-val r = translate freshen_bind_def;
-val r = translate freshen_ignore_bind_def;
-val r = translate freshen_mapM_def;
-val r = translate fresh_boundvar_def;
-val r = translate fresh_boundvars_def;
-val r = translate_no_ind freshen_aux_def; (* TODO bad induction *)
-val r = translate freshen_cexp_def;
+val r = cml_trans freshen_return_def;
+val r = cml_trans freshen_bind_def;
+val r = cml_trans freshen_ignore_bind_def;
+val r = cml_trans freshen_mapM_def;
+val r = cml_trans fresh_boundvar_def;
+val r = cml_trans fresh_boundvars_def;
+val r = cml_trans_pre "freshen_aux_pre freshen_aux_list_pre" freshen_aux_def; (* TODO bad induction *)
+val r = cml_trans_pre "freshen_cexp_pre" freshen_cexp_def;
 
 (*-----------------------------------------------------------------------*
-   inlining TODO various unproved side conditions
+   inlining TODO various unproved preconditions
  *-----------------------------------------------------------------------*)
 
-val r = translate_no_ind dead_let_def; (* TODO bad induction *)
-val r = translate_no_ind boundvars_of_def; (* TODO bad induction *)
+val r = cml_trans_pre "dead_let_pre" dead_let_def; (* TODO bad induction *)
+val r = cml_auto_trans_pre "boundvars_of_pre" boundvars_of_def; (* TODO bad induction *)
 
-val r = translate min_call_args_def;
-val r = translate const_call_args_def;
-val r = translate all_somes_def;
-val r = translate split_at_def;
-val r = translate drop_common_prefix_def;
-val r = translate drop_common_suffix_def;
-val r = translate delete_with_def;
-val r = translate spec_one_def;
-val r = translate specialise_each_def;
-val r = translate specialise_def;
-val r = translate cheap_def;
-val r = translate App_Lam_to_Lets_def;
+val r = cml_auto_trans min_call_args_def;
+val r = cml_trans const_call_args_def;
+val r = cml_trans all_somes_def;
+val r = cml_trans split_at_def;
+val r = cml_trans drop_common_prefix_def;
+val r = cml_trans drop_common_suffix_def;
+val r = cml_trans delete_with_def;
+val r = cml_auto_trans spec_one_def;
+val r = cml_trans specialise_each_def;
+val r = cml_trans specialise_def;
+val r = cml_trans cheap_def;
+val r = cml_auto_trans App_Lam_to_Lets_def;
 
-val r = translate_no_ind inline_def;
+val r = cml_auto_trans_pre "inline_pre inline_list_pre" inline_def;
 
-Theorem inline_ind[local]:
-  inline_ind (:'a)
-Proof
-  once_rewrite_tac[fetch "-" "inline_ind_def"] >>
-  rpt gen_tac >>
-  rpt $ disch_then strip_assume_tac >>
-  match_mp_tac $ latest_ind () >>
-  rpt strip_tac >>
-  last_x_assum match_mp_tac >>
-  rpt strip_tac >>
-  gvs[FORALL_PROD, LAMBDA_PROD, ADD1] >>
-  metis_tac[PAIR]
-QED
-
-val r = inline_ind |> update_precondition;
-
-val r = translate inline_all_def;
-val r = translate_no_ind tree_size_heuristic_rec_def; (* TODO bad induction *)
-val r = translate tree_size_heuristic_def;
-val r = translate inline_top_level_def;
+val r = cml_trans_pre "inline_all_pre" inline_all_def;
+val r = cml_trans_pre "tree_size_heuristic_rec_pre" tree_size_heuristic_rec_def; (* TODO bad induction *)
+val r = cml_trans_pre "tree_size_heuristic_pre" tree_size_heuristic_def;
+val r = cml_trans_pre "inline_top_level_pre" inline_top_level_def;
 
 (*-----------------------------------------------------------------------*
    ast_to_string
  *-----------------------------------------------------------------------*)
 
-val r = translate num_to_dec_string_def;
+val r = cml_auto_trans_pre "num_to_dec_string_pre" num_to_dec_string_def;
 
-val r = translate num_to_hex_string_def;
+val r = cml_trans_pre "num_to_hex_string_pre" num_to_hex_string_def;
 
-val r = translate ast_to_string_def;
+val r = cml_trans ast_to_string_def;
