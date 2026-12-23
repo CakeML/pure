@@ -48,13 +48,40 @@ val _ = extract_names_pre |> update_precondition;
 
 val r = cml_trans pure_namesTheory.pure_names_def;
 
-val r = cml_trans FOLDL;
-val r = cml_trans FOLDR;
+val r = cml_trans_ho_pre "foldl_pre" FOLDL;
+
+Theorem foldl_pre_thm[local]:
+  foldl_pre f_pre f e xs <=>
+  !ys x zs. xs = ys ++ x::zs ==> f_pre (FOLDL f e ys) x
+Proof
+  qid_spec_tac `e` \\ qid_spec_tac `xs` \\ Induct
+  \\ simp [Once (fetch "-" "foldl_pre_def")]
+  \\ qx_genl_tac [`y`,`e`] \\ eq_tac \\ rw []
+  >- (Cases_on `ys` \\ gvs [])
+  >- (first_x_assum (qspecl_then [`y::ys`,`x`,`zs`] mp_tac) \\ simp [])
+  \\ first_x_assum (qspecl_then [`[]`,`y`,`xs`] mp_tac) \\ simp []
+QED
+
+val _ = update_precondition foldl_pre_thm;
+
 val r = cml_trans thunk_cexpTheory.dest_Var_def;
 val r = cml_trans thunk_split_Delay_LamTheory.dest_Delay_Lam_def;
 val r = cml_trans thunk_split_Delay_LamTheory.letrec_split_def;
 val r = cml_trans_pre "split_delayed_lam_pre" thunk_split_Delay_LamTheory.split_Delayed_Lam_def;
-val r = cml_trans_pre "split_delated_lam_pre" thunk_split_Delay_LamTheory.split_delated_lam_def;
+
+Theorem split_delayed_lam_pre[local]:
+  ∀e vc maps. split_delayed_lam_pre e vc maps
+Proof
+  ho_match_mp_tac thunk_split_Delay_LamTheory.split_Delayed_Lam_ind
+  \\ rpt strip_tac
+  \\ once_rewrite_tac [fetch "-" "split_delayed_lam_pre_def"]
+  \\ gvs [ml_translatorTheory.pair_CASE_UNCURRY, SF ETA_ss]
+  \\ rpt strip_tac
+  \\ first_x_assum irule \\ gvs [EXISTS_OR_THM]
+QED
+
+val _ = split_delayed_lam_pre |> update_precondition;
+val r = cml_trans thunk_split_Delay_LamTheory.split_delated_lam_def;
 
 val r = cml_trans thunk_let_forceTheory.can_keep_def;
 val r = cml_trans (thunk_let_forceTheory.can_keep_list_def |> REWRITE_RULE [MEMBER_INTRO]);
@@ -84,7 +111,7 @@ QED
 
 val _ = to_thunk_pre |> update_precondition;
 
-val r = cml_trans_pre "compile_to_thunk_pre" compile_to_thunk_def;
+val r = cml_trans compile_to_thunk_def;
 
 (* thunk_to_env *)
 
@@ -112,11 +139,31 @@ val r = cml_trans state_app_unitTheory.any_el_def;
 val r = cml_trans state_app_unitTheory.push_app_unit_def;
 val r = cml_trans state_app_unitTheory.optimise_app_unit_def;
 val r = cml_trans_pre "max_name_pre" state_namesTheory.max_name_def;
+
+Theorem max_name_pre[local]:
+  ∀v. max_name_pre v
+Proof
+  rw [fetch "-" "max_name_pre_def", mlstringTheory.isPrefix_def]
+QED
+
+val _ = max_name_pre |> update_precondition;
 val r = cml_trans state_namesTheory.list_max_def;
 val r = cml_trans state_namesTheory.make_name_def;
 val r = cml_trans_pre "give_names_pre" state_namesTheory.give_names_def;
-val r = cml_trans_pre "give_all_names_pre" state_namesTheory.give_all_names_def;
-val r = cml_trans_pre "compile_to_state_pre" env_to_stateTheory.compile_to_state_def;
+
+Theorem give_names_pre[local]:
+  ∀e. give_names_pre e
+Proof
+  ho_match_mp_tac state_namesTheory.give_names_ind
+  \\ rpt strip_tac
+  \\ once_rewrite_tac [fetch "-" "give_names_pre_def"]
+  \\ gvs []
+  \\ rw [] \\ res_tac
+QED
+
+val _ = give_names_pre |> update_precondition;
+val r = cml_trans state_namesTheory.give_all_names_def;
+val r = cml_trans env_to_stateTheory.compile_to_state_def;
 
 (* state_to_cake *)
 
@@ -142,6 +189,6 @@ val r = cml_trans compile_with_preamble_def;
 
 (* compositions *)
 
-val r = cml_trans_pre "pure_to_env_pre" pure_to_env_def;
-val r = cml_trans_pre "pure_to_state_pre" pure_to_state_def;
-val r = cml_trans_pre "pure_to_cake_pre" pure_to_cake_def;
+val r = cml_trans pure_to_env_def;
+val r = cml_trans pure_to_state_def;
+val r = cml_trans pure_to_cake_def;

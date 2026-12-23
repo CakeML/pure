@@ -16,7 +16,7 @@ val _ = use_mem_intro := true;
 val _ = (max_print_depth := 30);
 
 val res = cml_trans pure_inferenceTheory.to_option_def;
-val res = cml_trans_pre "compile_pre" pure_compilerTheory.compile_def;
+val res = cml_trans pure_compilerTheory.compile_def;
 
 val res = cml_trans pure_comp_confTheory.bool_flags_def;
 val res = cml_trans pure_comp_confTheory.num_flags_def;
@@ -38,7 +38,7 @@ Definition main_function_def:
 End
 
 val _ = (next_ml_names := ["main_function"]);
-val res = cml_trans_pre "main_function_pre" main_function_def;
+val res = cml_trans main_function_def;
 
 val _ = type_of “main_function” = “:mlstring list -> mlstring -> mlstring”
         orelse failwith "The main_function has the wrong type.";

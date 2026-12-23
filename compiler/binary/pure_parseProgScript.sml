@@ -9,6 +9,40 @@ Libs
 
 val _ = translation_extends "pure_backendProg";
 
+(* option functions with function arguments: the preconditions of the
+   function arguments are only needed where they are applied *)
+
+val r = cml_trans_ho_pre "option_bind_pre" OPTION_BIND_def;
+
+Theorem option_bind_pre_thm[local]:
+  option_bind_pre f_pre x f ⇔ ∀y. x = SOME y ⇒ f_pre y
+Proof
+  Cases_on ‘x’ \\ simp [fetch "-" "option_bind_pre_def"]
+QED
+
+val _ = update_precondition option_bind_pre_thm;
+
+val r = cml_trans_ho_pre "option_all_pre" OPTION_ALL_def;
+
+Theorem option_all_pre_thm[local]:
+  option_all_pre P_pre P x ⇔ ∀y. x = SOME y ⇒ P_pre y
+Proof
+  Cases_on ‘x’ \\ simp [fetch "-" "option_all_pre_def"]
+QED
+
+val _ = update_precondition option_all_pre_thm;
+
+val r = cml_trans_ho_pre "opt_mmap_pre" OPT_MMAP_def;
+
+Theorem opt_mmap_pre_thm[local]:
+  opt_mmap_pre f_pre f xs ⇔ ∀x. MEM x xs ⇒ f_pre x
+Proof
+  Induct_on ‘xs’ \\ simp [Once (fetch "-" "opt_mmap_pre_def")]
+  \\ simp [DISJ_IMP_THM, FORALL_AND_THM, CONJ_COMM]
+QED
+
+val _ = update_precondition opt_mmap_pre_thm;
+
 
 val _ = (max_print_depth := 1000);
 
@@ -230,6 +264,19 @@ val r = cml_trans_pre "pure_peg_exec_pre" (pure_peg_exec_def
 
 val r = cml_trans_pre "string_to_cst_pre" (string_to_cst_def |> RW [GSYM pure_peg_exec_def]);
 
+Theorem string_to_cst_pre[local]:
+  ∀s. string_to_cst_pre s
+Proof
+  rw [fetch "-" "string_to_cst_pre_def", fetch "-" "pure_peg_exec_pre_def",
+      fetch "-" "pure_coreloop_pre_def"]
+  \\ qspec_then ‘lexer_fun s’ strip_assume_tac purePEGTheory.owhile_nDecls_total
+  \\ fs [INTRO_FLOOKUP, GSYM pure_peg_rules_def, purePEG_fields,
+         purePEGTheory.NT_def]
+  \\ pop_assum mp_tac \\ CONV_TAC (DEPTH_CONV ETA_CONV) \\ fs []
+QED
+
+val _ = update_precondition string_to_cst_pre;
+
 (*-----------------------------------------------------------------------*
    AST translations
  *-----------------------------------------------------------------------*)
@@ -396,18 +443,71 @@ val front_pre = Q.prove (
 
 val r = cml_auto_trans_pre "translate_exp_pre translate_edecs_pre" (def_of_const “ast_to_cexp$translate_exp”);
 
+Theorem translate_exp_pre[local]:
+  (∀(t:('a, 'b # (mlstring # 'c list) list) map) e. translate_exp_pre t e) ∧
+  (∀(t:('a, 'b # (mlstring # 'c list) list) map) ds. translate_edecs_pre t ds)
+Proof
+  ho_match_mp_tac ast_to_cexpTheory.translate_exp_ind
+  \\ rpt strip_tac
+  \\ once_rewrite_tac [fetch "-" "translate_exp_pre_def"]
+  \\ rw [] \\ gvs [SF SFY_ss, NULL_EQ]
+  (* the IH states the OPT_MMAP with the original do-notation function *)
+  \\ qpat_x_assum ‘∀pes. OPT_MMAP _ _ = _ ⇒ _’ irule
+  \\ qmatch_goalsub_abbrev_tac ‘OPT_MMAP f1 _ = _’
+  \\ qmatch_asmsub_abbrev_tac ‘OPT_MMAP f2 _ = _’
+  \\ ‘f1 = f2’ by
+    (simp [Abbr ‘f1’, Abbr ‘f2’, FUN_EQ_THM, FORALL_PROD]
+     \\ rpt gen_tac \\ rpt CASE_TAC \\ simp [])
+  \\ gvs []
+QED
+
+val _ = translate_exp_pre |> update_precondition;
+
 val r = cml_trans_pre "translate_decs_pre" (def_of_const “ast_to_cexp$translate_decs”);
-val r = cml_auto_trans_pre "decls_to_letrec_pre" (def_of_const “ast_to_cexp$decls_to_letrec”);
+
+Theorem translate_decs_pre[local]:
+  ∀t ds. translate_decs_pre t ds
+Proof
+  gen_tac \\ Induct
+  \\ once_rewrite_tac [fetch "-" "translate_decs_pre_def"] \\ simp []
+QED
+
+val _ = translate_decs_pre |> update_precondition;
+
+val r = cml_auto_trans (def_of_const “ast_to_cexp$decls_to_letrec”);
 
 (* ------------------------------------------------------------------- *)
 
-val r = cml_trans_pre "string_to_asts_pre" string_to_asts_def;
+val r = cml_trans string_to_asts_def;
 val r = cml_auto_trans (pure_varsTheory.empty_def |> CONV_RULE (RHS_CONV EVAL));
 (* translated here, before use_mem_intro is set, where its induction is
    proved automatically *)
 val r = cml_trans pure_cexpTheory.cepat_vars_l_def;
 val _ = use_mem_intro := true; (* MEM is x IN set l in HOL master *)
-val r = cml_auto_trans_pre "cexp_wf_pre" ast_to_cexpTheory.cexp_wf_alt_def; (* TODO bad induction *)
+val r = cml_auto_trans_pre "cexp_wf_pre" ast_to_cexpTheory.cexp_wf_alt_def;
+
+Theorem cexp_wf_pre[local]:
+  ∀e. cexp_wf_pre e
+Proof
+  ho_match_mp_tac (latest_ind ())
+  \\ rpt strip_tac
+  \\ once_rewrite_tac [fetch "-" "cexp_wf_pre_def"]
+  \\ gvs [] \\ rw [] \\ gvs [GSYM MEMBER_INTRO, SF SFY_ss]
+QED
+
+val _ = cexp_wf_pre |> update_precondition;
 val _ = use_mem_intro := false;
-val r = cml_trans_pre "nestedcase_free_pre" pure_cexpTheory.NestedCase_free_def; (* TODO bad induction *)
-val r = cml_auto_trans_pre "string_to_cexp_pre" string_to_cexp_def;
+val r = cml_trans_pre "nestedcase_free_pre"
+          (pure_cexpTheory.NestedCase_free_def |> REWRITE_RULE [combinTheory.o_DEF]);
+
+Theorem nestedcase_free_pre[local]:
+  ∀e. nestedcase_free_pre e
+Proof
+  ho_match_mp_tac pure_cexpTheory.NestedCase_free_ind
+  \\ rpt strip_tac
+  \\ once_rewrite_tac [fetch "-" "nestedcase_free_pre_def"]
+  \\ gvs [] \\ rw [] \\ gvs [SF SFY_ss, combinTheory.o_DEF]
+QED
+
+val _ = nestedcase_free_pre |> update_precondition;
+val r = cml_auto_trans string_to_cexp_def;

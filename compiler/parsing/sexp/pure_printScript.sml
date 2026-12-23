@@ -35,11 +35,18 @@ Definition sexp_of_op_def:
   sexp_of_op (AtomOp Concat) = [Name "concat"] ∧
   sexp_of_op (AtomOp Implode) = [Name "implode"] ∧
   sexp_of_op (AtomOp Substring) = [Name "substring"] ∧
+  sexp_of_op (AtomOp StrEq) = [Name "str-="] ∧
   sexp_of_op (AtomOp StrLt) = [Name "str-<"] ∧
   sexp_of_op (AtomOp StrLeq) = [Name "str-<="] ∧
   sexp_of_op (AtomOp StrGt) = [Name "str->"] ∧
   sexp_of_op (AtomOp StrGeq) = [Name "str->="] ∧
   sexp_of_op (AtomOp (Message s)) = [Name "message"; Name' s]
+End
+
+Definition sexp_of_cepat_def:
+  sexp_of_cepat (cepatVar v) = Name' v ∧
+  sexp_of_cepat cepatUScore = Name "_" ∧
+  sexp_of_cepat (cepatCons c ps) = list (Name' c :: MAP sexp_of_cepat ps)
 End
 
 Definition sexp_of_def:
@@ -60,7 +67,11 @@ Definition sexp_of_def:
               | SOME (cn_ars, x) => list (
                 [Name "SOME" ;
                   list $ MAP (λ(cn,ar). list [Name' cn; Num ar]) cn_ars ;
-                    sexp_of x]))])
+                    sexp_of x]))]) ∧
+  sexp_of (NestedCase d x v p e pes) =
+    list ([Name "nestedcase"; sexp_of x; Name' v;
+           list [sexp_of_cepat p; sexp_of e]] ++
+          MAP (λ(p,e). list [sexp_of_cepat p; sexp_of e]) pes)
 Termination
   WF_REL_TAC ‘measure (cexp_size (K 0))’ \\ rw []
   \\ imp_res_tac cexp_size_lemma

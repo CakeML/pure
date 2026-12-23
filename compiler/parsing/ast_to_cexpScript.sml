@@ -19,7 +19,7 @@ Definition build_tyinfo_def:
 End
 
 Definition translate_patcase_def:
-  translate_patcase tyinfo pnm pat rhs = ARB
+  translate_patcase tyinfo pnm pat rhs = NONE (* not yet supported *)
 End
 
 Definition find_unused_siblings_def:

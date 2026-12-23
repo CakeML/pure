@@ -120,7 +120,6 @@ QED
 val _ = itype_of_pre |> update_precondition;
 
 val r = cml_trans pure_inference_commonTheory.iFunctions_def;
-val r = cml_trans FOLDL;
 val r = cml_trans list_insert_def;
 val r = cml_trans pure_varsTheory.list_delete_def;
 
@@ -523,6 +522,17 @@ QED
 
 val r = cml_trans_pre "type_wf_pre" type_wf_eq;
 
+Theorem type_wf_pre[local]:
+  ∀tds t. type_wf_pre tds t
+Proof
+  ho_match_mp_tac pure_typingTheory.type_wf_ind
+  \\ rpt strip_tac
+  \\ once_rewrite_tac [fetch "-" "type_wf_pre_def"]
+  \\ gvs []
+QED
+
+val _ = type_wf_pre |> update_precondition;
+
 Definition every_pair_def:
   every_pair P [] = T ∧
   (every_pair P ((x,y)::xs) ⇔ P x y ∧ every_pair P xs)
@@ -534,7 +544,7 @@ Proof
   Induct_on ‘xs’ \\ fs [FORALL_PROD,every_pair_def]
 QED
 
-val r = cml_auto_trans_pre "typedefs_ok_impl_pre" (pure_inferenceTheory.typedefs_ok_impl_def
+val r = cml_auto_trans (pure_inferenceTheory.typedefs_ok_impl_def
           |> SIMP_RULE std_ss [intro_every_pair]);
 
-val r = cml_trans_pre "infer_types_pre" pure_inferenceTheory.infer_types_def;
+val r = cml_trans pure_inferenceTheory.infer_types_def;
